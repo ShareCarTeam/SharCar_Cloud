@@ -65,7 +65,7 @@ public class UserController {
         couponQuery.eq(UserCoupon::getUserId, userId);
         couponQuery.eq(UserCoupon::getStatus, 0); // Unused
         couponQuery.ge(UserCoupon::getEndTime, new Date()); // Not expired
-        Integer couponCount = userCouponMapper.selectCount(couponQuery);
+        Long couponCount = userCouponMapper.selectCount(couponQuery);
         data.put("couponCount", couponCount);
         
         // 4. 套餐卡数量 (有效)
@@ -73,7 +73,7 @@ public class UserController {
         cardQuery.eq(UserCard::getUserId, userId);
         cardQuery.eq(UserCard::getStatus, 1); // Valid
         cardQuery.ge(UserCard::getEndTime, new Date()); // Not expired
-        Integer packageCount = userCardMapper.selectCount(cardQuery);
+        Long packageCount = userCardMapper.selectCount(cardQuery);
         data.put("packageCount", packageCount);
         
         return R.ok(data);

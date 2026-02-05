@@ -17,7 +17,9 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/order")
@@ -48,12 +50,12 @@ public class OrderController {
         if (result != null && result.getData() != null && !result.getData().getRecords().isEmpty()) {
             ChargingOrder order = result.getData().getRecords().get(0);
             Map<String, Object> data = new HashMap<>();
-            data.put("orderId", order.getId()); // Use ID or OrderNumber
+            data.put("orderId", order.getOrderId()); // Use ID or OrderNumber
             data.put("status", "1".equals(order.getOrderState()) ? 1 : 2); // 1: In Progress, 2: Completed
             data.put("statusText", "1".equals(order.getOrderState()) ? "用车中" : "已完成");
             data.put("startTime", order.getStartTime());
-            data.put("duration", order.getChargeDuration() + "分钟"); // Assuming duration is in minutes or calculate it
-            data.put("currentCost", order.getTotalAmount());
+            data.put("duration", order.getRealHour() + "分钟"); // Assuming duration is in minutes or calculate it
+            data.put("currentCost", order.getOrdergold());
             data.put("vehicleNo", "L" + order.getPileId()); // Assuming PileID represents Vehicle ID
             return R.ok(data);
         }

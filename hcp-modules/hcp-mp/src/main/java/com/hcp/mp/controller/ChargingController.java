@@ -60,9 +60,9 @@ public class ChargingController extends BaseController {
     @PostMapping("/getNearbyVehicles")
     public R<Map<String, Object>> getNearbyVehicles(@RequestBody Map<String, Object> params) {
         PlotInfoReqVO req = new PlotInfoReqVO();
-        if (params.get("lat") != null) req.setLat(Float.parseFloat(params.get("lat").toString()));
-        if (params.get("lng") != null) req.setLng(Float.parseFloat(params.get("lng").toString()));
-        if (params.get("distance") != null) req.setDistance(Double.parseDouble(params.get("distance").toString()));
+        if (params.get("lat") != null) req.setLat(params.get("lat").toString());
+        if (params.get("lng") != null) req.setLng(params.get("lng").toString());
+        if (params.get("distance") != null) req.setDistance(params.get("distance").toString());
         
         req.setPageNo(1);
         req.setPageSize(20); // Limit to 20 nearby vehicles
