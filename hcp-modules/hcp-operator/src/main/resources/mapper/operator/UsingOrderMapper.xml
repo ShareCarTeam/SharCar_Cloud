@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hcp.operator.mapper.UsingOrderMapper">
+
+    <resultMap type="com.hcp.system.api.domain.UsingOrder" id="UsingOrderResult">
+        <result property="orderId"    column="order_id"    />
+        <result property="userId"    column="user_Id"    />
+        <result property="orderState"    column="order_state"    />
+        <result property="vehicleId"    column="vehicle_id"    />
+        <result property="portId"    column="port_id"    />
+        <result property="startTime"    column="start_time"    />
+        <result property="endTime"    column="end_time"    />
+        <result property="orderNumber"    column="order_number"    />
+        <result property="useStatus"    column="use_status"    />
+        <result property="isFee"    column="is_fee"    />
+        <result property="customPriceId"    column="custom_price_id"    />
+        <result property="hour"    column="hour"    />
+        <result property="price"    column="price"    />
+        <result property="mobile"    column="mobile"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="code"    column="code"    />
+        <result property="cardNo"    column="card_no"    />
+        <result property="ordergold"    column="ordergold"    />
+        <result property="orderType"    column="order_type"    />
+        <result property="outTradeNo"    column="out_trade_no"    />
+        <result property="realHour"    column="real_hour"    />
+        <result property="realEndTime"    column="real_end_time"    />
+        <result property="refundAmount"    column="refund_amount"    />
+        <result property="useFee"    column="use_fee"    />
+        <result property="serviceFee"    column="service_fee"    />
+        <result property="payTime"    column="pay_time"    />
+        <result property="orderSource"    column="order_source"    />
+        <result property="isGroupOrder"    column="is_group_order"    />
+        <result property="groupCardNo"    column="group_card_no"    />
+        <result property="invoiceId"    column="invoice_id"    />
+        <result property="invoiceNo"    column="invoice_no"    />
+        <result property="stopReason"    column="stop_reason"    />
+        <result property="tenantId"    column="tenant_id"    />
+    </resultMap>
+
+    <sql id="selectUsingOrderVo">
+        select order_id, user_Id, order_state, vehicle_id, port_id, start_time, end_time, order_number, use_status, is_fee, custom_price_id, hour, price, mobile, create_time, code, card_no, ordergold, order_type, out_trade_no, real_hour, real_end_time, refund_amount, use_fee, service_fee, pay_time, order_source, is_group_order, group_card_no, invoice_id, invoice_no, stop_reason, tenant_id from c_using_order
+    </sql>
+
+    <select id="selectUsingOrderList"   resultMap="UsingOrderResult">
+        <include refid="selectUsingOrderVo"/>
+        <where>
+            <if test="query.userId != null "> and user_Id = #{query.userId}</if>
+            <if test="query.orderState != null  and query.orderState != ''"> and order_state = #{query.orderState}</if>
+            <if test="query.vehicleId != null  and query.vehicleId != ''"> and vehicle_id = #{query.vehicleId}</if>
+            <if test="query.useStatus != null  and query.useStatus != ''"> and use_status = #{query.useStatus}</if>
+            <if test="query.isFee != null  and query.isFee != ''"> and is_fee = #{query.isFee}</if>
+            <if test="query.cardNo != null  and query.cardNo != ''"> and card_no = #{query.cardNo}</if>
+            <if test="query.orderSource != null "> and order_source = #{query.orderSource}</if>
+            <if test="query.isGroupOrder != null "> and is_group_order = #{query.isGroupOrder}</if>
+            <if test="query.groupCardNo != null  and query.groupCardNo != ''"> and group_card_no = #{query.groupCardNo}</if>
+        </where>
+    </select>
+
+    <select id="selectUsingOrderListPage"   resultMap="UsingOrderResult">
+        SELECT
+        t3.station_name AS stationName,
+        t4.name as portName,
+        IF(t1.card_no is NULL,'在线支付','卡支付') payType,
+        t1.*
+        FROM
+        c_using_order t1
+        LEFT JOIN c_using_pile t2 on t2.car_id = t1.vehicle_id
+        LEFT JOIN c_using_station t3 on t3.station_id = t2.station_id
+        LEFT JOIN c_using_port t4 on t4.car_id = t2.car_id
+        <where>
+            <if test="query.userId != null "> and t1.user_Id = #{query.userId}</if>
+            <if test="query.orderNumber != null  and query.orderNumber != ''"> and t1.order_number = #{query.orderNumber}</if>
+            <if test="query.stationName != null  and query.stationName != ''"> and t3.station_name = #{query.stationName}</if>
+            <if test="query.vehicleId != null  and query.vehicleId != ''"> and t1.vehicle_id = #{query.vehicleId}</if>
+            <if test="query.mobile != null  and query.mobile!=''"> and t1.mobile = #{query.mobile}</if>
+            <if test="query.orderState != null  and query.orderState != ''"> and t1.order_state = #{query.orderState}</if>
+            <if test="query.startTime!=null and query.startTime!=''">
+                and date_format(t1.create_time,'%Y-%m-%d') BETWEEN #{query.startTime} AND #{query.endTime}
+            </if>
+        </where>
+        GROUP BY t1.order_id ORDER BY t1.create_time desc
+    </select>
+
+    <delete id="deleteUsingOrderByOrderIds" parameterType="String">
+        delete from c_using_order where order_id in
+        <foreach item="orderId" collection="array" open="(" separator="," close=")">
+            #{orderId}
+        </foreach>
+    </delete>
+
+
+    <select id="getManageTotalData" resultType="com.hcp.operator.domain.ManagerTotalDataVO">
+
+        SELECT * FROM
+        (
+        SELECT
+        IFNULL(SUM(IF(t1.order_state IN(3,4,5,6,7 ),t1.ordergold,0)),0) sumSales,
+        IFNULL(SUM(IF(t1.order_state IN(4 ),t1.refund_amount,0)),0) reSales,
+        IFNULL(SUM(IF(t1.order_state IN(3,7 ),t1.use_fee,0)),0) useFee,
+        IFNULL(SUM(IF(t1.order_state IN(3,7 ),t1.service_fee,0)),0) serviceFee,
+        IFNULL(COUNT(t1.order_state!=2),0) sumCount,
+        IFNULL(SUM(IF(t1.order_state IN(3,4,5,6,7 ),TIMESTAMPDIFF(MINUTE, t1.create_time, t1.real_end_time ),0)),0) realHour
+        FROM c_using_order t1
+        LEFT JOIN c_using_pile t2 on t2.car_id = t1.vehicle_id
+        LEFT JOIN c_using_station t3 on t3.station_id = t2.station_id
+        WHERE 1=1
+        <if test="pileVo.userId!=null and pileVo.userId!=''">
+            and t1.user_Id = #{pileVo.userId}
+        </if>
+        <if test="pileVo.chargeNo!=null and pileVo.chargeNo!=''">
+            and t1.vehicle_id like CONCAT('%',#{pileVo.chargeNo},'%')
+        </if>
+
+        <if test="pileVo.plotName!=null and pileVo.plotName!=''">
+            and t3.station_name like CONCAT('%',#{pileVo.plotName},'%')
+        </if>
+
+        <if test="pileVo.runningStatus!=null and pileVo.runningStatus!=''">
+            and ( t2.running_status = #{pileVo.runningStatus} )
+        </if>
+        <if test="pileVo.startTime!=null and pileVo.startTime!=''">
+            and date_format(t1.create_time,'%Y-%m-%d') BETWEEN #{pileVo.startTime} AND #{pileVo.endTime}
+        </if>
+        )as cp
+        JOIN
+        (
+        SELECT
+        COUNT(*) AS totalNumbers,
+        SUM( CASE WHEN t2.running_status = 1 THEN 1 ELSE 0 END ) AS offLine,
+        SUM( CASE WHEN t2.running_status = 0 THEN 1 ELSE 0 END ) AS ONLINE
+        FROM c_using_pile t2
+        LEFT JOIN c_using_station t3 on t3.station_id = t2.station_id
+        WHERE 1=1
+        <if test="pileVo.userId!=null and pileVo.userId!=''">
+            and t2.user_id = #{pileVo.userId}
+        </if>
+        <if test="pileVo.chargeNo!=null and pileVo.chargeNo!=''">
+            and t2.car_id like CONCAT('%',#{pileVo.chargeNo},'%')
+        </if>
+
+        <if test="pileVo.plotName!=null and pileVo.plotName!=''">
+            and t3.station_name like CONCAT('%',#{pileVo.plotName},'%')
+        </if>
+
+        <if test="pileVo.runningStatus!=null and pileVo.runningStatus!=''">
+            and ( t2.running_status = #{pileVo.runningStatus} )
+        </if>
+        <if test="pileVo.startTime!=null and pileVo.startTime!=''">
+            and date_format(t2.create_time,'%Y-%m-%d') BETWEEN #{pileVo.startTime} AND #{pileVo.endTime}
+        </if>
+        )co ON 1=1
+
+
+    </select>
+
+    <select id="selectUsingOrderByOrderNumber"   resultMap="UsingOrderResult">
+        SELECT
+            cco.*,
+            tu.user_name AS userName,
+            ccp.name pileName,
+            cp.address,
+            ccp2.NAME portName
+        FROM
+            c_using_order cco
+                LEFT JOIN c_using_pile ccp ON cco.vehicle_id = ccp.car_id
+                LEFT JOIN c_using_station cp ON cp.station_id = ccp.station_id
+                LEFT JOIN c_using_port ccp2 ON ccp2.port_id = cco.port_id
+                LEFT JOIN sys_user tu ON tu.user_id = cco.user_id
+        where cco.order_number = #{orderNumber}
+    </select>
+    <select id="findUsingOrder" resultMap="UsingOrderResult">
+        <include refid="selectUsingOrderVo"/> where vehicle_id = #{carId} and port_id = #{portId} and use_status = #{usingStatus} order by create_time desc limit 1
+    </select>
+</mapper>
