@@ -14,8 +14,8 @@ public interface OrderStatMapper extends BaseMapper<UsingOrder> {
     @Select("SELECT " +
             "COUNT(1) as totalRides, " +
             "IFNULL(SUM(CAST(real_hour AS DECIMAL(10,2))), 0) as totalDuration, " +
-            "IFNULL(SUM(consume_power), 0) as totalPower " +
-            "FROM c_charging_order " +
+            "IFNULL(SUM(using_distance), 0) as totalDistance " +
+            "FROM c_order " +
             "WHERE user_id = #{userId} AND order_state IN ('5', '6', '7')")
     Map<String, Object> getUserStats(@Param("userId") Long userId);
 }

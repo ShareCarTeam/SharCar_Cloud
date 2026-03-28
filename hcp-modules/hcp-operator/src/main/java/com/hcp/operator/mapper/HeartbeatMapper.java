@@ -18,31 +18,31 @@ public interface HeartbeatMapper extends BaseMapperX<Heartbeat>
 {
 
     /**
-     * 查询充电桩心跳数据列表-分页
+     * 查询车辆心跳数据列表-分页
      *
-     * @param heartbeat 充电桩心跳数据
-     * @return 充电桩心跳数据集合
+     * @param heartbeat 车辆心跳数据
+     * @return 车辆心跳数据集合
      */
     IPage<Heartbeat> selectHeartbeatList(Page page,@Param("query") Heartbeat heartbeat);
     /**
-     * 查询充电桩心跳数据列表
+     * 查询车辆心跳数据列表
      *
-     * @param heartbeat 充电桩心跳数据
-     * @return 充电桩心跳数据集合
+     * @param heartbeat 车辆心跳数据
+     * @return 车辆心跳数据集合
      */
     List<Heartbeat> selectHeartbeatList(@Param("query") Heartbeat heartbeat);
 
     /**
-     * 批量删除充电桩心跳数据
+     * 批量删除车辆心跳数据
      *
-     * @param pileIds 需要删除的数据主键集合
+     * @param carIds 需要删除的数据主键集合
      * @return 结果
      */
 
-    int deleteHeartbeatByPileIds(String[] pileIds);
+    int deleteHeartbeatByCarIds(String[] carIds);
 
     @InterceptorIgnore(tenantLine = "1")
-    Heartbeat getById(String pileId);
+    Heartbeat getById(String carId);
     @InterceptorIgnore(tenantLine = "1")
     int deleteByPrimaryKey(String id);
     @InterceptorIgnore(tenantLine = "1")

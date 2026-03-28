@@ -22,9 +22,9 @@ public class ManagerTotalDataVO {
     @ApiModelProperty("订单退款")
     private BigDecimal reSales;
 
-    @Excel(name = "电费")
-    @ApiModelProperty("电费")
-    private BigDecimal chargeFee;
+    @Excel(name = "使用费")
+    @ApiModelProperty("使用费")
+    private BigDecimal useFee;
 
     @Excel(name = "服务费")
     @ApiModelProperty("服务费")
@@ -34,27 +34,27 @@ public class ManagerTotalDataVO {
     @ApiModelProperty("订单数量")
     private Integer sumCount;
 
-    @Excel(name = "充电次数")
-    @ApiModelProperty("充电次数")
-    private Integer chargeTimes;
+    @Excel(name = "使用次数")
+    @ApiModelProperty("使用次数")
+    private Integer useTimes;
 
-    @Excel(name = "充电时长")
-    @ApiModelProperty("充电时长")
+    @Excel(name = "使用时长")
+    @ApiModelProperty("使用时长")
     private String realHour;
 
-    @Excel(name = "总耗电量")
-    @ApiModelProperty(name = "总耗电量")
-    private BigDecimal consumePower;
+    @Excel(name = "总使用里程")
+    @ApiModelProperty(name = "总使用里程")
+    private BigDecimal totalDistance;
 
-    @Excel(name = "设备总数")
-    @ApiModelProperty(name = "设备总数")
+    @Excel(name = "车辆总数")
+    @ApiModelProperty(name = "车辆总数")
     private Integer totalNumbers;
 
-    @Excel(name = "运行设备")
-    @ApiModelProperty(name = "在线")
+    @Excel(name = "运行车辆")
+    @ApiModelProperty(name = "运行中")
     private Integer onLine;
 
-    @Excel(name = "离线设备")
-    @ApiModelProperty(name = "离线")
+    @Excel(name = "停止车辆")
+    @ApiModelProperty(name = "停止")
     private Integer offLine;
 }

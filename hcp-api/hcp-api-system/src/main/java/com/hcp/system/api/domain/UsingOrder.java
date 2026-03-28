@@ -186,5 +186,9 @@ public class UsingOrder extends TenantEntity
     @TableField(exist = false)
     private String deviceId;
 
+    /** 已走路程 */
+    @Schema(description = "已走路程")
+    private Double usingDistance;
+
 
 }

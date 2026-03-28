@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Component
-@ServerEndpoint("/websocket/charge/{orderNumber}")
+@ServerEndpoint("/websocket/use/{orderNumber}")
 public class WebSocket {
 
     private static final Map<String, WebSocket> CLIENTS = new ConcurrentHashMap<>();

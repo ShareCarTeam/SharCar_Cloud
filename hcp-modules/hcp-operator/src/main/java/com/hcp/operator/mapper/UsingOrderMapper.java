@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hcp.common.mybatisplus.mapper.BaseMapperX;
 import com.hcp.operator.domain.ManagerTotalDataVO;
-import com.hcp.operator.domain.QueryChargePileVo;
+import com.hcp.operator.domain.QueryUsingCarVo;
 import org.apache.ibatis.annotations.Param;
 
 /**
@@ -40,7 +40,7 @@ public interface UsingOrderMapper extends BaseMapperX<UsingOrder>
      */
     int deleteUsingOrderByOrderIds(String[] orderIds);
 
-    ManagerTotalDataVO getManageTotalData(@Param("pileVo") QueryChargePileVo pileVo);
+    ManagerTotalDataVO getManageTotalData(@Param("pileVo") QueryUsingCarVo pileVo);
 
     UsingOrder selectUsingOrderByOrderNumber(String orderNumber);
 

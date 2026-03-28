@@ -1,6 +1,5 @@
 package com.hcp.system.api.factory;
 
-import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hcp.common.core.domain.R;
 import com.hcp.system.api.RemoteUseOrderService;
@@ -39,7 +38,7 @@ public class RemoteUseOrderFallbackFactory implements FallbackFactory<RemoteUseO
             }
 
             @Override
-            public R<Page<UsingOrder>> queryOrderList(UsingOrder chargingOrder) {
+            public R<Page<UsingOrder>> queryOrderList(UsingOrder usingOrder) {
                 return R.fail("获取订单列表失败:" + throwable.getMessage());
             }
 

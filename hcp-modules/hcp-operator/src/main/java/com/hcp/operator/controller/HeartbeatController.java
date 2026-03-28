@@ -22,7 +22,7 @@ import com.hcp.common.core.utils.poi.ExcelUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 
 /**
- * 充电桩心跳数据Controller
+ * 车辆心跳数据Controller
  *
  * @author hcp
  * @date 2024-08-06
@@ -35,7 +35,7 @@ public class HeartbeatController extends BaseController
     private IHeartbeatService heartbeatService;
 
     /**
-     * 查询充电桩心跳数据列表
+     * 查询车辆心跳数据列表
      */
     @RequiresPermissions("operator:heartbeat:list")
     @GetMapping("/list")
@@ -46,33 +46,33 @@ public class HeartbeatController extends BaseController
     }
 
     /**
-     * 导出充电桩心跳数据列表
+     * 导出车辆心跳数据列表
      */
     @RequiresPermissions("operator:heartbeat:export")
-    @Log(title = "充电桩心跳数据", businessType = BusinessType.EXPORT)
+    @Log(title = "车辆心跳数据", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
     public void export(HttpServletResponse response, Heartbeat heartbeat)
     {
         List<Heartbeat> list = heartbeatService.selectHeartbeatList(heartbeat);
         ExcelUtil<Heartbeat> util = new ExcelUtil<Heartbeat>(Heartbeat.class);
-        util.exportExcel(response, list, "充电桩心跳数据数据");
+        util.exportExcel(response, list, "车辆心跳数据数据");
     }
 
     /**
-     * 获取充电桩心跳数据详细信息
+     * 获取车辆心跳数据详细信息
      */
     @RequiresPermissions("operator:heartbeat:query")
-    @GetMapping(value = "/{pileId}")
-    public AjaxResult getInfo(@PathVariable("pileId") String pileId)
+    @GetMapping(value = "/{carId}")
+    public AjaxResult getInfo(@PathVariable("carId") String carId)
     {
-        return success(heartbeatService.selectHeartbeatByPileId(pileId));
+        return success(heartbeatService.selectHeartbeatByCarId(carId));
     }
 
     /**
-     * 新增充电桩心跳数据
+     * 新增车辆心跳数据
      */
     @RequiresPermissions("operator:heartbeat:add")
-    @Log(title = "充电桩心跳数据", businessType = BusinessType.INSERT)
+    @Log(title = "车辆心跳数据", businessType = BusinessType.INSERT)
     @PostMapping
     public AjaxResult add(@RequestBody Heartbeat heartbeat)
     {
@@ -80,10 +80,10 @@ public class HeartbeatController extends BaseController
     }
 
     /**
-     * 修改充电桩心跳数据
+     * 修改车辆心跳数据
      */
     @RequiresPermissions("operator:heartbeat:edit")
-    @Log(title = "充电桩心跳数据", businessType = BusinessType.UPDATE)
+    @Log(title = "车辆心跳数据", businessType = BusinessType.UPDATE)
     @PutMapping
     public AjaxResult edit(@RequestBody Heartbeat heartbeat)
     {
@@ -91,13 +91,13 @@ public class HeartbeatController extends BaseController
     }
 
     /**
-     * 删除充电桩心跳数据
+     * 删除车辆心跳数据
      */
     @RequiresPermissions("operator:heartbeat:remove")
-    @Log(title = "充电桩心跳数据", businessType = BusinessType.DELETE)
-	@DeleteMapping("/{pileIds}")
-    public AjaxResult remove(@PathVariable String[] pileIds)
+    @Log(title = "车辆心跳数据", businessType = BusinessType.DELETE)
+	@DeleteMapping("/{carIds}")
+    public AjaxResult remove(@PathVariable String[] carIds)
     {
-        return toAjax(heartbeatService.deleteHeartbeatByPileIds(pileIds));
+        return toAjax(heartbeatService.deleteHeartbeatByCarIds(carIds));
     }
 }

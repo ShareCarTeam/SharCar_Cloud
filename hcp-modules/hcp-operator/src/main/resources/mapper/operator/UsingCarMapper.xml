@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hcp.operator.mapper.UsingCarMapper">
+
+    <resultMap type="com.hcp.system.api.domain.UsingCar" id="UsingCarResult">
+        <result property="carId"    column="car_id"    />
+        <result property="name"    column="name"    />
+        <result property="cpFeeType"    column="cp_fee_type"    />
+        <result property="simCard"    column="sim_card"    />
+        <result property="simDueTime"    column="sim_due_time"    />
+        <result property="equipTemperature"    column="equip_temperature"    />
+        <result property="equipCpuTemperature"    column="equip_cpu_temperature"    />
+        <result property="lat"    column="lat"    />
+        <result property="lng"    column="lng"    />
+        <result property="address"    column="address"    />
+        <result property="imgUrl"    column="img_url"    />
+        <result property="runningStatus"    column="running_status"    />
+        <result property="offlineTime"    column="offline_time"    />
+        <result property="userId"    column="user_id"    />
+        <result property="lastUseTime"    column="last_use_time"    />
+        <result property="stationId"    column="station_id"    />
+        <result property="wxRuleId"    column="wx_rule_id"    />
+        <result property="cardRuleId"    column="card_rule_id"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="deviceType"    column="device_type"    />
+        <result property="carStatus"    column="car_status"    />
+        <result property="feeNeedUpdate"    column="fee_need_update"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="remark"    column="remark"    />
+        <result property="delFlag"    column="del_flag"    />
+        <result property="isHlht"    column="is_hlht"    />
+        <result property="hlhtId"    column="hlht_id"    />
+        <result property="tenantId"    column="tenant_id"    />
+    </resultMap>
+
+    <sql id="selectUsingCarVo">
+        select car_id, name, cp_fee_type, sim_card, sim_due_time, equip_temperature, equip_cpu_temperature, lat, lng, address, img_url, running_status, offline_time, user_id, last_use_time, station_id, wx_rule_id, card_rule_id, create_time, device_type, car_status, fee_need_update, update_time, remark, del_flag, is_hlht, hlht_id, tenant_id from c_using_pile
+    </sql>
+
+    <select id="selectUsingCarList"   resultMap="UsingCarResult">
+        <include refid="selectUsingCarVo"/>
+        <where>
+            <if test="query.carId != null  and query.carId != ''"> and car_id = #{query.carId}</if>
+            <if test="query.name != null  and query.name != ''"> and name like concat('%', #{query.name}, '%')</if>
+            <if test="query.cpFeeType != null  and query.cpFeeType != ''"> and cp_fee_type = #{query.cpFeeType}</if>
+            <if test="query.userId != null "> and user_id = #{query.userId}</if>
+            <if test="query.deviceType != null "> and device_type = #{query.deviceType}</if>
+            <if test="query.carStatus != null "> and car_status = #{query.carStatus}</if>
+            <if test="query.feeNeedUpdate != null "> and fee_need_update = #{query.feeNeedUpdate}</if>
+        </where>
+    </select>
+
+    <delete id="deleteUsingCarByCarIds" parameterType="String">
+        delete from c_using_pile where car_id in
+        <foreach item="carId" collection="array" open="(" separator="," close=")">
+            #{carId}
+        </foreach>
+    </delete>
+
+    <select id="getUseTotal" resultType="com.hcp.operator.domain.CarTotalResult">
+
+        SELECT
+        a.car_id carId,
+        a.station_id stationId,
+        plots.station_name stationName,
+        a.name carName,
+        a.user_id userId,
+        a.running_status runningStatus,
+        IFNULL(SUM(IF(b.order_state IN(3,4,5,6,7 ),b.use_fee,0)),0) useFee,
+        IFNULL(SUM(IF(b.order_state IN(3,4,5,6,7 ),TIMESTAMPDIFF( MINUTE, b.create_time, b.real_end_time ),0)),0)
+        useTotalHour,
+        IFNULL(SUM(IF(b.order_state IN(3,7 ),b.service_fee,0)),0) serviceFee,
+        IFNULL(SUM(IF(b.order_state IN(3,7 ),b.use_fee,0)),0) useFee,
+        IFNULL(SUM(IF(b.order_state IN(3,7 ),b.ordergold,0)),0) totalAmount,
+        COUNT(b.order_state!=2) useTotalTimes
+
+        FROM
+        `c_using_pile` a
+        LEFT JOIN c_using_station plots ON a.station_id = plots.station_id
+        LEFT JOIN c_using_order b on b.vehicle_id = a.car_id
+
+        WHERE 1=1
+        <if test="carVo.userId!=null and carVo.userId!=''">
+            and a.user_id = #{carVo.userId}
+        </if>
+        <if test="carVo.carId!=null and carVo.carId!=''">
+            and a.car_id like CONCAT('%',#{carVo.carId},'%')
+        </if>
+
+        <if test="carVo.stationName!=null and carVo.stationName!=''">
+            and plots.station_name like CONCAT('%',#{carVo.stationName},'%')
+        </if>
+
+        <if test="carVo.runningStatus!=null and carVo.runningStatus!=''">
+            and ( a.running_status = #{carVo.runningStatus} )
+        </if>
+        <if test="carVo.startTime!=null and carVo.startTime!=''">
+            and date_format(a.create_time,'%Y-%m-%d') BETWEEN #{carVo.startTime} AND #{carVo.endTime}
+        </if>
+        GROUP BY a.car_id
+    </select>
+
+    <select id="getById" resultType="com.hcp.system.api.domain.UsingCar">
+        <include refid="selectUsingCarVo"/> where car_id = #{carId}
+    </select>
+
+    <select id="queryBoxInfoByVo" resultType="com.hcp.system.api.domain.vo.BoxVO"
+            parameterType="com.hcp.system.api.domain.vo.BoxInfoReqVO">
+        SELECT
+        a.station_id AS stationId,
+        a.station_name AS stationName,
+        a.address AS address,
+        a.lat AS lat,
+        a.lng AS lng,
+        a.park_car_info AS parkCarInfo,
+        a.supporting_facilities AS supportingFacilities,
+        a.park_car_status AS parkCarStatus,
+        a.region_code AS regionCode,
+        a.province AS province,
+        a.city AS city,
+        a.area AS area,
+        count( b.car_id ) AS totalNum,
+        sum( IF ( b.running_status = 0, 1, 0 ) ) AS notBusyNum
+        FROM
+        c_using_station a
+        LEFT JOIN c_using_pile b ON a.station_id = b.station_id
+        <where>
+            <if test="province!=null and province!=''">
+                and a.province = #{province}
+            </if>
+            <if test="city!=null and city!=''">
+                and a.city = #{city}
+            </if>
+            <if test="area!=null and area!=''">
+                and a.area = #{area}
+            </if>
+            <if test="stationName!=null and stationName!=''">
+                and a.station_name like concat('%',#{stationName},'%')
+            </if>
+        </where>
+        GROUP BY
+        a.station_id
+        ORDER BY
+        a.station_id DESC
+    </select>
+
+    <select id="queryBoxInfoByPage" resultType="com.hcp.system.api.domain.vo.BoxVO">
+        SELECT
+        a.station_id AS stationId,
+        a.station_name AS stationName,
+        a.address AS address,
+        a.lat AS lat,
+        a.lng AS lng,
+        a.park_car_info AS parkCarInfo,
+        a.supporting_facilities AS supportingFacilities,
+        a.park_car_status AS parkCarStatus,
+        a.region_code AS regionCode,
+        a.province AS province,
+        a.city AS city,
+        a.area AS area,
+        count( b.car_id ) AS totalNum,
+        sum( IF ( b.running_status = 0, 1, 0 ) ) AS notBusyNum
+        FROM
+        c_using_station a
+        LEFT JOIN c_using_pile b ON a.station_id = b.station_id
+        <where>
+            <if test="boxInfoReqVO.province!=null and boxInfoReqVO.province!=''">
+                and a.province = #{boxInfoReqVO.province}
+            </if>
+            <if test="boxInfoReqVO.city!=null and boxInfoReqVO.city!=''">
+                and a.city = #{boxInfoReqVO.city}
+            </if>
+            <if test="boxInfoReqVO.area!=null and boxInfoReqVO.area!=''">
+                and a.area = #{boxInfoReqVO.area}
+            </if>
+            <if test="boxInfoReqVO.stationName!=null and boxInfoReqVO.stationName!=''">
+                and a.station_name like concat('%',#{boxInfoReqVO.stationName},'%')
+            </if>
+        </where>
+        GROUP BY
+        a.station_id
+        ORDER BY
+        a.station_id DESC
+    </select>
+
+    <select id="queryUsingCarData" resultType="com.hcp.system.api.domain.vo.UsingCarVO"
+            parameterType="java.lang.String">
+        SELECT
+            a.car_id AS carId,
+            a.name AS name,
+            a.address AS address,
+            a.lat AS lat,
+            a.lng AS lng,
+            a.running_status AS runningStatus,
+            a.station_id AS stationId,
+            b.station_name AS stationName,
+            b.province AS province,
+            b.city AS city,
+            b.area AS regionName
+        FROM
+            c_using_pile a
+            LEFT JOIN c_using_station b ON a.station_id = b.station_id
+        WHERE
+            a.car_id = #{carId}
+    </select>
+
+    <select id="queryBoxDetailById" resultType="com.hcp.system.api.domain.vo.BoxDetailVo"
+            parameterType="java.lang.String">
+        SELECT
+            a.station_id AS stationId,
+            a.station_name AS stationName,
+            a.address AS address,
+            a.lat AS lat,
+            a.lng AS lng,
+            a.park_car_info AS parkCarInfo,
+            a.province AS province,
+            a.city AS city,
+            a.area AS regionName
+        FROM
+            c_using_station a
+        WHERE
+            a.station_id = #{boxId}
+    </select>
+
+    <select id="queryCarListById" resultType="com.hcp.system.api.domain.vo.BoxCarVo">
+        SELECT
+            car_id AS boxNo,
+            1 AS totalNum,
+            IF(running_status=0,1,0) AS notBusyNum
+        FROM
+            c_using_pile
+        WHERE
+            station_id = #{map.boxId}
+    </select>
+
+</mapper>

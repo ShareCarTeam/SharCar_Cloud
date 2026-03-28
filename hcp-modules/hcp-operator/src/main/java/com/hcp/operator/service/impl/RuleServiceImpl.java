@@ -237,7 +237,7 @@ public class RuleServiceImpl implements IRuleService
         List<CustomPrice> customPrices = customPriceMapper.selectList(queryWrapper);
         if (customPrices.size() > 0) {
             for (CustomPrice c : customPrices) {
-                c.setPileId(null);
+                c.setCarId(null);
                 c.setRuleId(String.valueOf(oldRule.getId()));
                 c.setCreateTime(new Date());
                 customPriceMapper.insert(c);
@@ -248,11 +248,11 @@ public class RuleServiceImpl implements IRuleService
 
     @Override
     public AjaxResult deleteRule(int id) {
-        /*获取当前规则下使用规则的是充电桩数量*/
+        /*获取当前规则下使用规则的是车辆数量*/
         int useCount = ruleMapper.getRoleUseContById(id);
         /*如果使用该规则数量大于0  不做删除操作，并提示用户*/
         if (useCount > 0) {
-            return AjaxResult.error(-1, "删除失败，有" + useCount + "个充电桩在使用该规则");
+            return AjaxResult.error(-1, "删除失败，有" + useCount + "个车辆在使用该规则");
         }
         // 校验默认规则不可删除
         Rule rule = ruleMapper.selectById(id);

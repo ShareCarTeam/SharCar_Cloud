@@ -12,29 +12,14 @@ import java.math.BigDecimal;
 public class MessageDto {
 
     /**
-     * 充电状态，1是充电中 2订单取消了
+     * 使用状态，1是使用中 2订单取消了
      */
     private Short statusCode = 1;
 
     /**
-     * 已充电量
+     * 已使用路程
      */
-    private BigDecimal hasChargePower;
-
-    /**
-     * 实时功率
-     */
-    private double realTimePower;
-
-    /**
-     * 实时电流
-     */
-    private  float electricity;
-
-    /**
-     * 实时电压
-     */
-    private float voltage;
+    private BigDecimal hasUsingDistance;
 
     /**
      * 服务费用
@@ -42,9 +27,9 @@ public class MessageDto {
     private BigDecimal serviceFee;
 
     /**
-     * 充电费用
+     * 使用费用
      */
-    private BigDecimal powerFee;
+    private BigDecimal useFee;
 
     /**
      * 总费用
@@ -52,17 +37,17 @@ public class MessageDto {
     private BigDecimal totalFee;
 
     /**
-     * 累计充电时间，单位：分钟
+     * 累计使用时间，单位：分钟
      */
-    private Integer chargeMin;
+    private Integer useMin;
 
     /**
-     * 估算剩余充电时间,单位：分钟
+     * 估算剩余使用时间,单位：分钟
      */
     private Integer preEndMin;
 
     /**
-     * 充电量
+     * soc
      */
     private Integer soc;
 

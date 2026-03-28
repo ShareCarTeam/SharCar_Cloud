@@ -79,16 +79,16 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             a.rule_id = #{ruleId}
           AND a.del_flag = 0
         ORDER BY
-            a.pile_id DESC
+            a.car_id DESC
 
     </select>
 
-    <!--获取使用规则的充电桩数量-->
+    <!--获取使用规则的车辆数量-->
     <select id="getRoleUseContById" parameterType="int" resultType="int">
         select
-            count(id)
+            count(*)
         from
-            c_charging_pile
+            c_using_pile
         where wx_rule_id = #{id}
            or card_rule_id = #{id}
     </select>

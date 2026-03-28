@@ -5,8 +5,8 @@ import com.hcp.common.core.constant.ServiceNameConstants;
 import com.hcp.common.core.domain.R;
 import com.hcp.system.api.domain.Bo.FeeRangeTime;
 import com.hcp.system.api.domain.UsingOrder;
-import com.hcp.system.api.domain.UsingPile;
-import com.hcp.system.api.domain.vo.UsingPileVO;
+import com.hcp.system.api.domain.UsingCar;
+import com.hcp.system.api.domain.vo.UsingCarVO;
 import com.hcp.system.api.domain.vo.BoxDetailVo;
 import com.hcp.system.api.domain.vo.BoxInfoReqVO;
 import com.hcp.system.api.domain.vo.BoxVO;
@@ -42,8 +42,8 @@ public interface RemoteUsingService {
      * @param carId 车辆Id
      * @return 结果
      */
-    @GetMapping("/use/checkPile")
-    R<UsingPile> checkPile(@RequestParam("carId") String carId);
+    @GetMapping("/use/checkCar")
+    R<UsingCar> checkCar(@RequestParam("carId") String carId);
 
     /**
      * 查询计费规则
@@ -158,8 +158,8 @@ public interface RemoteUsingService {
     @PostMapping("/use/getBoxInfo")
     R<List<BoxVO>> getBoxInfo(@RequestBody BoxInfoReqVO boxInfoReqVO);
 
-    @GetMapping("/use/queryUsingPileData")
-    R<UsingPileVO> queryUsingPileData(@RequestParam("carId") String carId);
+    @GetMapping("/use/queryUsingCarData")
+    R<UsingCarVO> queryUsingCarData(@RequestParam("carId") String carId);
 
     @GetMapping("/use/boxDetail")
     R<BoxDetailVo> boxDetail(@RequestParam("boxId") String boxId, @RequestParam("deviceType") String deviceType);

@@ -29,11 +29,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="queryMonthTotalByUserId" resultType="com.hcp.system.api.domain.vo.MonthTotalRspVO"
             parameterType="java.lang.Long">
         SELECT
-            IFNULL( ROUND( sum( ordergold ), 2 ), 0 ) chargeAmount,
-            IFNULL( ROUND ( sum( real_hour ), 2 ), 0 ) chargeTime,
-            IFNULL( ROUND ( sum( consume_power ), 2 ), 0 ) chargeDegree
+            IFNULL( ROUND( sum( ordergold ), 2 ), 0 ) useAmount,
+            IFNULL( ROUND ( sum( real_hour ), 2 ), 0 ) useTime,
+            IFNULL( ROUND ( sum( using_distance ), 2 ), 0 ) useDistance
         FROM
-            c_charging_order
+            c_using_order
         WHERE
             MONTH ( pay_time ) = MONTH (
             CURDATE())

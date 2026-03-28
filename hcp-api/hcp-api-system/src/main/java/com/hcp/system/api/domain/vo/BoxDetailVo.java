@@ -65,7 +65,7 @@ public class BoxDetailVo {
     /**
      * 站点盒子列表
      */
-    private List<BoxPileVo> boxList;
+    private List<BoxCarVo> boxList;
 
     private int isHlht;
     private String hlhtId;

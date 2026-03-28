@@ -1,0 +1,586 @@
+# 共享电动物流车小程序 — 完整架构设计方案
+
+## 一、项目概述
+
+用户通过微信小程序扫码物流车二维码 → 智能盒子打开 → 取出遥控器 → 关闭盒子开始计费 → 使用结束后点击归还 → 盒子打开 → 放回遥控器 → NFC 识别自动完成归还 → 结束计费。
+
+技术栈：微信原生小程序（WXML + WXSS + JS），使用微信云开发或自建后端 API。
+
+---
+
+## 二、页面结构总览
+
+```mermaid
+graph TD
+    A[启动页 splash] --> B{是否已登录?}
+    B -- 否 --> C[登录页 login]
+    B -- 是 --> D[首页 home]
+    C --> D
+    D -- 扫码 --> E[扫码结果/车辆详情 vehicle-detail]
+    E -- 确认用车 --> F[使用中 using]
+    F -- 点击归还 --> G[归还中 returning]
+    G -- NFC确认 --> H[订单完成 order-complete]
+    D -- Tab --> I[订单列表 orders]
+    I -- 点击订单 --> J[订单详情 order-detail]
+    D -- Tab --> K[我的 profile]
+    K --> L[钱包/充值 wallet]
+    K --> M[设置 settings]
+```
+
+### TabBar 页面（3 个）
+
+| Tab | 页面路径 | 图标 | 说明 |
+|-----|---------|------|------|
+| 首页 | `pages/home/home` | 🏠 | 扫码入口 + 附近车辆 |
+| 订单 | `pages/orders/orders` | 📋 | 历史订单列表 |
+| 我的 | `pages/profile/profile` | 👤 | 个人中心 |
+
+### 非 TabBar 页面（7 个）
+
+| 页面 | 路径 | 说明 |
+|------|------|------|
+| 登录 | `pages/login/login` | 微信一键登录 |
+| 车辆详情 | `pages/vehicle-detail/vehicle-detail` | 扫码后展示车辆信息 |
+| 使用中 | `pages/using/using` | 计时计费 + 车辆状态 |
+| 归还中 | `pages/returning/returning` | 等待 NFC 确认 |
+| 订单完成 | `pages/order-complete/order-complete` | 费用明细 + 支付 |
+| 订单详情 | `pages/order-detail/order-detail` | 单笔订单详情 |
+| 钱包 | `pages/wallet/wallet` | 余额 + 充值 + 流水 |
+
+---
+
+## 三、各页面功能详细设计
+
+### 1. 登录页 `pages/login/login`
+
+**功能：**
+- 微信一键登录（`wx.getUserProfile` + `wx.login` 获取 code）
+- 用户协议与隐私政策勾选
+- 登录后跳转首页
+
+**UI 布局：**
+- 顶部：Logo + 应用名称
+- 中部：车辆插画
+- 底部：「微信一键登录」按钮 + 协议勾选
+
+---
+
+### 2. 首页 `pages/home/home`
+
+**功能：**
+- 顶部显示当前位置信息
+- 大扫码按钮（核心入口）
+- 如果有进行中的订单，显示「使用中」悬浮卡片
+- 附近可用车辆列表 / 地图展示
+- 公告/通知栏
+
+**UI 布局：**
+```
+┌──────────────────────────┐
+│  📍 当前位置              │
+├──────────────────────────┤
+│                          │
+│     [ 地图区域 ]          │
+│     附近车辆标记          │
+│                          │
+├──────────────────────────┤
+│  ┌────────────────────┐  │
+│  │   🔍 扫码用车      │  │  ← 核心大按钮
+│  └────────────────────┘  │
+├──────────────────────────┤
+│  ⚡ 进行中订单卡片       │  ← 有订单时显示
+│  车牌 · 已使用 00:15:30  │
+│  [点击进入]               │
+└──────────────────────────┘
+```
+
+---
+
+### 3. 车辆详情页 `pages/vehicle-detail/vehicle-detail`
+
+**功能：**
+- 展示车辆基本信息（车牌号、型号、电量）
+- 显示计费规则（¥X/分钟，起步价等）
+- 车辆状态指示（可用 / 维修中 / 电量不足）
+- 「确认用车」按钮
+- 确认后调用后端 → 发指令开盒 → 跳转「使用中」页面
+
+**UI 布局：**
+```
+┌──────────────────────────┐
+│  车辆信息卡片             │
+│  🚛 京A·12345             │
+│  型号：XX物流车            │
+│  ⚡ 电量 85%   [████░]    │
+├──────────────────────────┤
+│  💰 计费规则              │
+│  起步价 ¥5（含15分钟）     │
+│  超出 ¥0.5/分钟           │
+│  封顶 ¥99/天              │
+├──────────────────────────┤
+│                          │
+│  [ ✅ 确认用车 ]          │
+│                          │
+└──────────────────────────┘
+```
+
+---
+
+### 4. 使用中页面 `pages/using/using`
+
+**功能：**
+- 实时计时器（从开始使用到当前的时长）
+- 实时费用计算
+- 车辆电量显示
+- 「归还车辆」按钮
+- 紧急联系 / 故障报修入口
+
+**UI 布局：**
+```
+┌──────────────────────────┐
+│  🚛 京A·12345  使用中     │
+├──────────────────────────┤
+│                          │
+│     ⏱ 00:35:12           │  ← 大字计时
+│     已使用时长             │
+│                          │
+│     💰 ¥12.50             │  ← 实时费用
+│     预估费用               │
+│                          │
+├──────────────────────────┤
+│  ⚡ 电量 80%  [████░]     │
+│  📍 当前位置信息           │
+├──────────────────────────┤
+│                          │
+│  [ 🔄 归还车辆 ]          │  ← 醒目按钮
+│                          │
+│  📞 紧急联系 | 🔧 故障报修 │
+└──────────────────────────┘
+```
+
+---
+
+### 5. 归还中页面 `pages/returning/returning`
+
+**功能：**
+- 发送开盒指令
+- 提示用户将遥控器放回盒子
+- 轮询/WebSocket 监听 NFC 识别状态
+- NFC 确认后自动跳转「订单完成」
+- 超时未识别的异常处理
+
+**UI 布局：**
+```
+┌──────────────────────────┐
+│  归还车辆                 │
+├──────────────────────────┤
+│                          │
+│  盒子已打开 ✅            │
+│                          │
+│  [  动画：放入遥控器  ]   │
+│                          │
+│  请将遥控器放回盒子中     │
+│  等待 NFC 识别...        │
+│                          │
+│  ● ● ●（加载动画）       │
+│                          │
+├──────────────────────────┤
+│  ⚠️ 遇到问题？联系客服   │
+└──────────────────────────┘
+```
+
+---
+
+### 6. 订单完成页 `pages/order-complete/order-complete`
+
+**功能：**
+- 显示本次使用时长与总费用
+- 从余额扣款或引导支付
+- 支付成功 / 失败状态
+- 跳转回首页或查看订单详情
+
+**UI 布局：**
+```
+┌──────────────────────────┐
+│  ✅ 归还成功              │
+├──────────────────────────┤
+│  使用时长  00:35:12       │
+│  起步费用  ¥5.00          │
+│  超出费用  ¥10.00         │
+│  ─────────────────────   │
+│  合计      ¥15.00         │
+├──────────────────────────┤
+│  支付方式                 │
+│  💰 余额支付（余额¥50）  │
+│  💳 微信支付              │
+├──────────────────────────┤
+│  [ 💳 立即支付 ¥15.00 ]  │
+│                          │
+│  返回首页                 │
+└──────────────────────────┘
+```
+
+---
+
+### 7. 订单列表页 `pages/orders/orders`（TabBar）
+
+**功能：**
+- Tab 切换：全部 / 进行中 / 已完成 / 待支付
+- 订单卡片：车牌号、时间、费用、状态
+- 下拉刷新、上拉加载更多
+- 点击进入订单详情
+
+---
+
+### 8. 订单详情页 `pages/order-detail/order-detail`
+
+**功能：**
+- 订单编号、状态
+- 车辆信息
+- 起止时间、时长
+- 费用明细
+- 支付状态
+- 未支付订单提供支付入口
+
+---
+
+### 9. 个人中心 `pages/profile/profile`（TabBar）
+
+**功能：**
+- 用户头像、昵称
+- 钱包余额（点击进入钱包页）
+- 功能菜单：我的订单、联系客服、关于我们、设置
+- 退出登录
+
+---
+
+### 10. 钱包页 `pages/wallet/wallet`
+
+**功能：**
+- 余额展示
+- 充值入口（预设金额：50/100/200）
+- 充值记录 / 消费流水
+
+---
+
+## 四、页面跳转逻辑
+
+```mermaid
+flowchart LR
+    subgraph TabBar
+        HOME[首页]
+        ORDERS[订单]
+        PROFILE[我的]
+    end
+
+    LOGIN[登录] -->|登录成功| HOME
+    HOME -->|wx.scanCode| VD[车辆详情]
+    VD -->|确认用车 + 开盒成功| USING[使用中]
+    USING -->|点击归还 + 开盒| RET[归还中]
+    RET -->|NFC确认| OC[订单完成]
+    OC -->|返回首页| HOME
+    OC -->|查看详情| OD[订单详情]
+    ORDERS -->|点击订单| OD
+    PROFILE -->|点击钱包| WALLET[钱包]
+    HOME -->|悬浮卡片| USING
+```
+
+**关键跳转规则：**
+1. **App.onLaunch** → 检查登录态 → 无效则重定向到 `login`
+2. **首页扫码** → `wx.scanCode()` → 解析车辆 ID → `wx.navigateTo('vehicle-detail?id=xxx')`
+3. **确认用车** → API 开盒成功 → `wx.redirectTo('using?orderId=xxx')`（不可返回）
+4. **归还** → `wx.redirectTo('returning?orderId=xxx')`
+5. **NFC 确认** → `wx.redirectTo('order-complete?orderId=xxx')`
+6. **订单完成支付** → `wx.switchTab('home')` 或 `wx.navigateTo('order-detail')`
+
+---
+
+## 五、项目目录结构
+
+```
+car/
+├── app.js                    # 小程序入口（登录态检查、全局数据）
+├── app.json                  # 全局配置（页面路由、TabBar、权限）
+├── app.wxss                  # 全局样式（CSS变量、通用类）
+├── project.config.json       # 项目配置
+├── sitemap.json              # 站点地图
+│
+├── pages/
+│   ├── login/                # 登录页
+│   │   ├── login.wxml
+│   │   ├── login.wxss
+│   │   ├── login.js
+│   │   └── login.json
+│   │
+│   ├── home/                 # 首页（TabBar）
+│   │   ├── home.wxml
+│   │   ├── home.wxss
+│   │   ├── home.js
+│   │   └── home.json
+│   │
+│   ├── vehicle-detail/       # 车辆详情
+│   │   ├── vehicle-detail.wxml
+│   │   ├── vehicle-detail.wxss
+│   │   ├── vehicle-detail.js
+│   │   └── vehicle-detail.json
+│   │
+│   ├── using/                # 使用中
+│   │   ├── using.wxml
+│   │   ├── using.wxss
+│   │   ├── using.js
+│   │   └── using.json
+│   │
+│   ├── returning/            # 归还中
+│   │   ├── returning.wxml
+│   │   ├── returning.wxss
+│   │   ├── returning.js
+│   │   └── returning.json
+│   │
+│   ├── order-complete/       # 订单完成
+│   │   ├── order-complete.wxml
+│   │   ├── order-complete.wxss
+│   │   ├── order-complete.js
+│   │   └── order-complete.json
+│   │
+│   ├── orders/               # 订单列表（TabBar）
+│   │   ├── orders.wxml
+│   │   ├── orders.wxss
+│   │   ├── orders.js
+│   │   └── orders.json
+│   │
+│   ├── order-detail/         # 订单详情
+│   │   ├── order-detail.wxml
+│   │   ├── order-detail.wxss
+│   │   ├── order-detail.js
+│   │   └── order-detail.json
+│   │
+│   ├── profile/              # 个人中心（TabBar）
+│   │   ├── profile.wxml
+│   │   ├── profile.wxss
+│   │   ├── profile.js
+│   │   └── profile.json
+│   │
+│   └── wallet/               # 钱包
+│       ├── wallet.wxml
+│       ├── wallet.wxss
+│       ├── wallet.js
+│       └── wallet.json
+│
+├── components/               # 自定义组件
+│   ├── vehicle-card/         # 车辆卡片组件
+│   ├── order-card/           # 订单卡片组件
+│   ├── battery-bar/          # 电量进度条组件
+│   ├── timer-display/        # 计时器组件
+│   ├── loading-modal/        # 加载弹窗组件
+│   └── empty-state/          # 空状态组件
+│
+├── utils/
+│   ├── request.js            # 网络请求封装（token 注入、错误处理）
+│   ├── auth.js               # 登录授权相关工具
+│   ├── util.js               # 通用工具函数（格式化时间、金额等）
+│   └── constants.js          # 常量定义（API 地址、状态码）
+│
+├── services/                 # API 服务层（按模块拆分）
+│   ├── user.js               # 用户相关 API
+│   ├── vehicle.js            # 车辆相关 API
+│   ├── order.js              # 订单相关 API
+│   └── payment.js            # 支付相关 API
+│
+└── images/                   # 静态图片资源
+    ├── logo.png
+    ├── tab-home.png
+    ├── tab-home-active.png
+    ├── tab-order.png
+    ├── tab-order-active.png
+    ├── tab-profile.png
+    ├── tab-profile-active.png
+    ├── scan-icon.png
+    ├── empty-order.png
+    └── return-guide.png
+```
+
+---
+
+## 六、API 接口设计
+
+### 6.1 用户模块 `/api/user`
+
+| 方法 | 接口路径 | 说明 | 请求参数 | 返回 |
+|------|---------|------|---------|------|
+| POST | `/api/user/login` | 微信登录 | `{ code, userInfo }` | `{ token, userId, isNew }` |
+| GET | `/api/user/profile` | 获取用户信息 | — | `{ userId, nickName, avatar, phone, balance }` |
+| POST | `/api/user/bind-phone` | 绑定手机号 | `{ encryptedData, iv }` | `{ phone }` |
+
+### 6.2 车辆模块 `/api/vehicle`
+
+| 方法 | 接口路径 | 说明 | 请求参数 | 返回 |
+|------|---------|------|---------|------|
+| GET | `/api/vehicle/:id` | 获取车辆信息 | 路径参数 `id` | `{ vehicleId, plateNo, model, battery, status, priceRule }` |
+| GET | `/api/vehicle/nearby` | 附近可用车辆 | `{ lat, lng, radius }` | `[{ vehicleId, plateNo, battery, lat, lng }]` |
+| POST | `/api/vehicle/scan` | 扫码解析 | `{ qrCode }` | `{ vehicleId, status }` |
+
+### 6.3 订单模块 `/api/order`
+
+| 方法 | 接口路径 | 说明 | 请求参数 | 返回 |
+|------|---------|------|---------|------|
+| POST | `/api/order/create` | 创建订单（开始用车） | `{ vehicleId }` | `{ orderId, startTime }` |
+| GET | `/api/order/:id` | 获取订单详情 | 路径参数 `id` | `{ orderId, status, vehicle, startTime, endTime, duration, fee, ... }` |
+| GET | `/api/order/current` | 获取当前进行中订单 | — | `{ orderId, vehicleInfo, startTime }` 或 `null` |
+| GET | `/api/order/list` | 订单列表 | `{ status, page, pageSize }` | `{ list, total, page }` |
+| POST | `/api/order/:id/return` | 归还车辆（开盒） | 路径参数 `id` | `{ success, boxOpened }` |
+| GET | `/api/order/:id/return-status` | 查询归还/NFC状态 | 路径参数 `id` | `{ nfcConfirmed, endTime, totalFee }` |
+
+### 6.4 智能盒子控制 `/api/box`
+
+| 方法 | 接口路径 | 说明 | 请求参数 | 返回 |
+|------|---------|------|---------|------|
+| POST | `/api/box/open` | 打开盒子 | `{ vehicleId, orderId, action: "pickup"\|"return" }` | `{ success, message }` |
+| GET | `/api/box/status` | 盒子/NFC 状态 | `{ vehicleId }` | `{ boxOpen, nfcDetected, remoteKeyPresent }` |
+
+### 6.5 支付模块 `/api/payment`
+
+| 方法 | 接口路径 | 说明 | 请求参数 | 返回 |
+|------|---------|------|---------|------|
+| POST | `/api/payment/pay` | 支付订单 | `{ orderId, payMethod: "balance"\|"wechat" }` | `{ success }` 或 `{ wxPayParams }` |
+| POST | `/api/payment/recharge` | 余额充值 | `{ amount }` | `{ wxPayParams }` |
+| GET | `/api/payment/balance` | 查询余额 | — | `{ balance }` |
+| GET | `/api/payment/records` | 交易流水 | `{ page, pageSize }` | `{ list, total }` |
+
+---
+
+## 七、核心业务流程时序
+
+```mermaid
+sequenceDiagram
+    participant U as 用户/小程序
+    participant S as 后端服务
+    participant B as 智能盒子
+    participant N as NFC模块
+
+    Note over U,N: ===== 用车流程 =====
+    U->>U: wx.scanCode() 扫码
+    U->>S: POST /api/vehicle/scan {qrCode}
+    S-->>U: 返回 vehicleId + 车辆信息
+    U->>U: 展示车辆详情页
+    U->>S: POST /api/order/create {vehicleId}
+    S->>B: MQTT 指令：打开盒子
+    B-->>S: 盒子已打开
+    S-->>U: {orderId, startTime}
+    U->>U: 跳转「使用中」页面，开始计时
+
+    Note over U,N: ===== 归还流程 =====
+    U->>S: POST /api/order/:id/return
+    S->>B: MQTT 指令：打开盒子
+    B-->>S: 盒子已打开
+    S-->>U: {boxOpened: true}
+    U->>U: 展示「归还中」页面
+    U->>U: 用户放回遥控器
+    N->>B: NFC 检测到遥控器
+    B->>S: 上报 NFC 确认
+    S->>S: 结束订单 + 计算费用
+    U->>S: GET /api/order/:id/return-status (轮询)
+    S-->>U: {nfcConfirmed: true, totalFee}
+    U->>U: 跳转「订单完成」页面
+```
+
+---
+
+## 八、全局样式设计系统
+
+```css
+/* app.wxss - CSS 变量定义 */
+page {
+  --color-primary: #1A73E8;       /* 主色：科技蓝 */
+  --color-primary-light: #E8F0FE;
+  --color-success: #34A853;       /* 成功：绿色 */
+  --color-warning: #FBBC04;       /* 警告：黄色 */
+  --color-danger: #EA4335;        /* 危险：红色 */
+  --color-bg: #F5F7FA;            /* 页面背景 */
+  --color-card: #FFFFFF;
+  --color-text: #1A1A2E;
+  --color-text-secondary: #6B7280;
+  --radius-sm: 8rpx;
+  --radius-md: 16rpx;
+  --radius-lg: 24rpx;
+  --shadow-card: 0 4rpx 16rpx rgba(0,0,0,0.06);
+}
+```
+
+**设计风格关键词：** 圆角卡片、渐变主按钮、清爽蓝白配色、微动效反馈
+
+---
+
+## User Review Required
+
+> [!IMPORTANT]
+> 以下几个设计决策需要确认：
+> 1. **后端方案**：是否使用微信云开发（云函数 + 云数据库），还是对接自建后端服务器？这决定了 `utils/request.js` 的实现方式。
+> 2. **智能盒子通信**：方案假设后端通过 MQTT 与盒子通信，小程序端通过轮询 API 获取状态。是否需要改为 WebSocket 实时推送？
+> 3. **地图功能**：首页是否需要集成地图展示附近车辆？还是仅做列表展示？
+> 4. **押金/实名**：是否需要实名认证和押金功能？当前方案未包含此流程。
+
+---
+
+## Proposed Changes
+
+### 全局配置
+#### [NEW] [app.js](file:///d:/ALLProject/car/app.js)
+小程序入口：全局登录态检查、globalData 定义
+
+#### [NEW] [app.json](file:///d:/ALLProject/car/app.json)
+页面路由、TabBar 配置、权限声明（相机、位置）
+
+#### [NEW] [app.wxss](file:///d:/ALLProject/car/app.wxss)
+CSS 变量设计系统 + 通用工具类
+
+---
+
+### 页面层（10 个页面，每页 4 个文件）
+- `pages/login/` — 微信一键登录
+- `pages/home/` — 首页扫码入口 + 进行中悬浮卡片
+- `pages/vehicle-detail/` — 车辆信息 + 确认用车
+- `pages/using/` — 实时计时器 + 费用 + 归还按钮
+- `pages/returning/` — NFC 等待 + 动画提示
+- `pages/order-complete/` — 费用明细 + 支付
+- `pages/orders/` — 订单列表（TabBar）
+- `pages/order-detail/` — 订单详情
+- `pages/profile/` — 个人中心（TabBar）
+- `pages/wallet/` — 钱包充值
+
+---
+
+### 组件层
+- `components/vehicle-card/` — 可复用车辆信息卡片
+- `components/order-card/` — 订单列表项
+- `components/battery-bar/` — 电量进度条
+- `components/timer-display/` — 计时器
+- `components/loading-modal/` — 加载弹窗
+- `components/empty-state/` — 空状态占位
+
+---
+
+### 工具 & 服务层
+- `utils/request.js` — 统一请求封装
+- `utils/auth.js` — 登录/Token 管理
+- `utils/util.js` — 时间/金额格式化
+- `utils/constants.js` — API 基础地址、常量
+- `services/user.js` — 用户 API
+- `services/vehicle.js` — 车辆 API
+- `services/order.js` — 订单 API
+- `services/payment.js` — 支付 API
+
+---
+
+## Verification Plan
+
+### 自动化验证
+由于微信小程序需要在微信开发者工具中运行，无法直接用命令行执行。以下为替代方案：
+1. 用 `app.json` 语法检查确认路由正确
+2. 检查所有页面文件是否存在且 JSON 配置合法
+
+### 手动验证
+1. 在微信开发者工具中打开 `d:\ALLProject\car` 项目
+2. 验证 TabBar 三个 Tab 正常切换
+3. 点击首页扫码按钮能调起扫码
+4. 模拟流程：扫码 → 车辆详情 → 确认用车 → 使用中计时 → 归还 → 完成
+5. 检查各页面 UI 渲染无报错

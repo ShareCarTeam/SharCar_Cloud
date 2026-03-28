@@ -60,11 +60,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="buildTime"    column="build_time"    />
         <result property="lastUpdateTime"    column="last_update_time"    />
         <result property="construction"    column="construction"    />
-        <result property="plotId"    column="plot_id"    />
+        <result property="usingStationId"    column="using_station_id"    />
     </resultMap>
 
     <sql id="selectHlhtStationInfoVo">
-        select station_id, station_name, station_unique_number, equipment_owner_id, operator_id, country_code, area_code, area_code_countryside, address, station_type, station_status, station_lng, station_lat, station_tel, park_num, service_tel, site_guide, station_classification, general_application_type, match_cars, park_type, pictures, park_info, busine_hours, electricity_fee, swap_fee, service_fee, park_fee, round_the_clock, payment, support_order, remark, position_num, rated_capacity, channel_type, electricity_type, business_expand_type, capacity, rated_power, period_fee, official_run_time, station_orientation, station_area, have_person, video_monitor, supporting_facilities, printer_flag, barrier_flag, parking_lock_flag, change_type, expression, equipment_infos, build_time, last_update_time, construction, plot_id from hlht_station_info
+        select station_id, station_name, station_unique_number, equipment_owner_id, operator_id, country_code, area_code, area_code_countryside, address, station_type, station_status, station_lng, station_lat, station_tel, park_num, service_tel, site_guide, station_classification, general_application_type, match_cars, park_type, pictures, park_info, busine_hours, electricity_fee, swap_fee, service_fee, park_fee, round_the_clock, payment, support_order, remark, position_num, rated_capacity, channel_type, electricity_type, business_expand_type, capacity, rated_power, period_fee, official_run_time, station_orientation, station_area, have_person, video_monitor, supporting_facilities, printer_flag, barrier_flag, parking_lock_flag, change_type, expression, equipment_infos, build_time, last_update_time, construction, using_station_id from hlht_station_info
     </sql>
 
     <select id="selectHlhtStationInfoList"   resultMap="HlhtStationInfoResult">

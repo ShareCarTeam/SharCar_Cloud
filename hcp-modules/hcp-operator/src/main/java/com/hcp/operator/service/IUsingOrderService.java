@@ -6,7 +6,7 @@ import java.util.List;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hcp.common.core.web.domain.AjaxResult;
 import com.hcp.operator.domain.ManagerTotalDataVO;
-import com.hcp.operator.domain.QueryChargePileVo;
+import com.hcp.operator.domain.QueryUsingCarVo;
 import com.hcp.system.api.domain.UsingOrder;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 
@@ -81,7 +81,7 @@ public interface IUsingOrderService
      * @Date 2024/8/6 19:00
      * @Param [params]
      */
-    ManagerTotalDataVO getManageTotalData(QueryChargePileVo pileVo);
+    ManagerTotalDataVO getManageTotalData(QueryUsingCarVo pileVo);
 
     //生成订单信息
     UsingOrder startUseOrder(String carId, String box, Long userId, BigDecimal amount, Integer hour);

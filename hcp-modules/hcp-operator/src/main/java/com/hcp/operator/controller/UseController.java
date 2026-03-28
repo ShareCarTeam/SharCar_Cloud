@@ -7,10 +7,10 @@ import com.hcp.common.core.web.controller.BaseController;
 import com.hcp.operator.service.*;
 import com.hcp.system.api.domain.Bo.FeeRangeTime;
 import com.hcp.system.api.domain.UsingOrder;
-import com.hcp.system.api.domain.UsingPile;
+import com.hcp.system.api.domain.UsingCar;
 import com.hcp.system.api.domain.UsingPort;
 import com.hcp.system.api.domain.Heartbeat;
-import com.hcp.system.api.domain.vo.UsingPileVO;
+import com.hcp.system.api.domain.vo.UsingCarVO;
 import com.hcp.system.api.domain.vo.BoxDetailVo;
 import com.hcp.system.api.domain.vo.BoxInfoReqVO;
 import com.hcp.system.api.domain.vo.BoxVO;
@@ -29,7 +29,7 @@ public class UseController extends BaseController {
     @Autowired
     private IHeartbeatService heartbeatService;
     @Autowired
-    private IUsingPileService usingPileService;
+    private IUsingCarService usingCarService;
     @Autowired
     private ICustomPriceService customPriceService;
     @Autowired
@@ -41,14 +41,14 @@ public class UseController extends BaseController {
     @GetMapping("/heartBeat")
     R<String> saveHeartBeat(@RequestParam("carId") String carId){
         assert carId != null;
-        UsingPile usingPile = usingPileService.getById(carId);
-        if(usingPile == null){
+        UsingCar usingCar = usingCarService.getById(carId);
+        if(usingCar == null){
             return R.fail("车辆不存在");
         }
         Heartbeat heartbeat = Heartbeat.builder()
-                .pileId(carId).chargestate("0").deviceId("").sourcemsg("")
+                .carId(carId).chargestate("0").deviceId("").sourcemsg("")
                 .build();
-        heartbeat.setTenantId(usingPile.getTenantId());
+        heartbeat.setTenantId(usingCar.getTenantId());
         heartbeatService.updateHeartbeat(heartbeat);
         return R.ok();
     }
@@ -59,9 +59,9 @@ public class UseController extends BaseController {
      * @param carId 车辆Id
      * @return 结果
      */
-    @GetMapping("/checkPile")
-    R<UsingPile> checkPile(@RequestParam("carId") String carId){
-        return R.ok(usingPileService.getById(carId));
+    @GetMapping("/checkCar")
+    R<UsingCar> checkCar(@RequestParam("carId") String carId){
+        return R.ok(usingCarService.getById(carId));
     }
 
     /**
@@ -198,31 +198,31 @@ public class UseController extends BaseController {
     @PostMapping("/getBoxInfo")
     @ApiOperation("查询使用小车列表")
     public R<List<BoxVO>> getBoxInfo(@RequestBody BoxInfoReqVO boxInfoReqVO) {
-        List<BoxVO> boxInfo = usingPileService.getBoxInfo(boxInfoReqVO);
+        List<BoxVO> boxInfo = usingCarService.getBoxInfo(boxInfoReqVO);
         return R.ok(boxInfo);
     }
-    @GetMapping("/queryUsingPileData")
+    @GetMapping("/queryUsingCarData")
     @ApiOperation("查询使用车辆详情")
-    public R<UsingPileVO> queryUsingPileData(@RequestParam("carId") String carId) {
-        UsingPileVO usingPileVo = usingPileService.queryUsingPileData(carId);
-        if (ObjectUtil.isNotEmpty(usingPileVo)){
+    public R<UsingCarVO> queryUsingCarData(@RequestParam("carId") String carId) {
+        UsingCarVO usingCarVo = usingCarService.queryUsingCarData(carId);
+        if (ObjectUtil.isNotEmpty(usingCarVo)){
             List<UsingPort> portData = usingPortService.selectPortByCarId(carId);
-            usingPileVo.setList(portData);
+            usingCarVo.setList(portData);
         }
-        return R.ok(usingPileVo);
+        return R.ok(usingCarVo);
     }
 
     @GetMapping("/boxDetail")
     public R<BoxDetailVo> boxDetail(  @RequestParam("boxId") String boxId,
                                               @RequestParam("deviceType") String deviceType) {
-        BoxDetailVo boxDetailVo = usingPileService.boxDetail(boxId, deviceType);
+        BoxDetailVo boxDetailVo = usingCarService.boxDetail(boxId, deviceType);
         return R.ok(boxDetailVo);
     }
 
     @PostMapping("/getBoxInfoPage")
     @ApiOperation("分页查询车辆站点列表")
     R<Page<BoxVO>> getBoxInfoPage(@RequestBody BoxInfoReqVO boxInfoReqVO) {
-        Page<BoxVO> boxInfo = usingPileService.getBoxInfoPage(boxInfoReqVO);
+        Page<BoxVO> boxInfo = usingCarService.getBoxInfoPage(boxInfoReqVO);
         return R.ok(boxInfo);
     }
 

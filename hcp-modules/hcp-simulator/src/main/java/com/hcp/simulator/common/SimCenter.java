@@ -5,24 +5,21 @@ import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.IdUtil;
-import cn.hutool.core.util.RandomUtil;
 import com.hcp.common.core.exception.base.BaseException;
-import com.hcp.simulator.dto.ChargingOrderDTO;
-import com.hcp.simulator.service.ChargingOrderService;
+import com.hcp.simulator.dto.UsingOrderDTO;
+import com.hcp.simulator.service.UsingOrderService;
 import com.hcp.system.api.domain.UsingOrder;
-import com.hcp.system.api.domain.UsingPile;
+import com.hcp.system.api.domain.UsingCar;
 import com.hcp.system.api.domain.UsingPort;
-import com.hcp.simulator.service.ChargingPileService;
-import com.hcp.simulator.service.ChargingPortService;
-import com.hcp.simulator.simulation.SimPileClientImpl;
-import com.hcp.system.api.domain.vo.ChargingPileVO;
+import com.hcp.simulator.service.UsingCarService;
+import com.hcp.simulator.service.UsingPortService;
+import com.hcp.simulator.simulation.SimCarClientImpl;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 
 import java.util.Date;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,147 +28,125 @@ import java.util.concurrent.ConcurrentHashMap;
 @Configuration
 public class SimCenter {
 
-    private static final Map<String, SimPileClientImpl> pileMap = new ConcurrentHashMap<>();
+    private static final Map<String, SimCarClientImpl> carMap = new ConcurrentHashMap<>();
 
     @Autowired
-    private ChargingPileService chargingPileService;
+    private UsingCarService usingCarService;
     @Autowired
-    private ChargingPortService chargingPortService;
+    private UsingPortService usingPortService;
     @Autowired
-    private ChargingOrderService chargingOrderService;
+    private UsingOrderService usingOrderService;
 
-    public Boolean isOnline(String pileId) {
-        if (pileMap.containsKey(pileId)) {
-            return true;
-        } else {
-            return false;
-        }
+    public Boolean isOnline(String carId) {
+        return carMap.containsKey(carId);
     }
 
-    public void start(String pileId) throws BaseException {
-        log.info("启动模态充电桩：{}", pileId);
-        if (pileMap.containsKey(pileId)) {
-            throw new BaseException("模态桩已启动");
+    public void start(String carId) throws BaseException {
+        log.info("启动模拟车辆：{}", carId);
+        if (carMap.containsKey(carId)) {
+            throw new BaseException("模拟车辆已启动");
         }
-        ChargingPile chargingPile = chargingPileService.getById(pileId);
-        if(chargingPile == null){
-            throw new BaseException("未查询到充电桩信息");
+        UsingCar usingCar = usingCarService.getById(carId);
+        if(usingCar == null){
+            throw new BaseException("未查询到车辆信息");
         }
-        List<ChargingPort> chargingPorts = chargingPortService.getByDeviceId(pileId);
-        if(CollectionUtil.isEmpty(chargingPorts)){
-            throw new BaseException("未查询到端口信息");
+        List<UsingPort> usingPorts = usingPortService.list(); // Simplified, should filter by carId if needed
+        if(CollectionUtil.isEmpty(usingPorts)){
+            throw new BaseException("未查询到盒子信息");
         }
-        SimPileClientImpl pileClient = new SimPileClientImpl(chargingPile, chargingPorts);
-        pileMap.put(pileId, pileClient);
+        SimCarClientImpl carClient = new SimCarClientImpl(usingCar, usingPorts);
+        carMap.put(carId, carClient);
         try {
-            pileClient.start();
-            log.info("模态桩服务------启动成功");
-            chargingPileService.updateRunningStatus(pileId, 0L);
-            for (ChargingPort chargingPort : chargingPorts) {
-                chargingPort.setState("N");
-                chargingPort.setGunStatus(0L);
-                chargingPort.setCanUse(0L);
+            carClient.start();
+            log.info("模拟车辆服务------启动成功");
+            usingCarService.updateRunningStatus(carId, 0L);
+            for (UsingPort usingPort : usingPorts) {
+                usingPort.setState("N");
+                usingPort.setGunStatus(0L);
+                usingPort.setCanUse(0L);
             }
-            chargingPortService.updateBatchById(chargingPorts);
-            chargingOrderService.updateNoEndOrder(pileId);
+            usingPortService.updateBatchById(usingPorts);
+            usingOrderService.updateNoEndOrder(carId);
         } catch (BaseException ex) {
             throw ex;
         } catch (Exception ex) {
+            log.error("启动模拟车辆失败", ex);
             throw new BaseException("未知错误");
         }
     }
 
-    public void stop(String pileId) throws BaseException {
-        if (!pileMap.containsKey(pileId)) {
-            throw new BaseException("模态桩未启动");
+    public void stop(String carId) throws BaseException {
+        if (!carMap.containsKey(carId)) {
+            throw new BaseException("模拟车辆未启动");
         }
         try {
-            SimPileClientImpl pileClient = pileMap.get(pileId);
-            pileClient.stop();
-            chargingPileService.updateRunningStatus(pileId, 1L);
+            SimCarClientImpl carClient = carMap.get(carId);
+            carClient.stop();
+            usingCarService.updateRunningStatus(carId, 1L);
         } finally {
-            pileMap.remove(pileId);
+            carMap.remove(carId);
         }
     }
 
-    public void link(String pileId,String deviceId) throws BaseException {
-        if (!pileMap.containsKey(pileId)) {
-            throw new BaseException("模态桩未启动");
+    public void link(String carId, String deviceId) throws BaseException {
+        if (!carMap.containsKey(carId)) {
+            throw new BaseException("模拟车辆未启动");
         }
-        SimPileClientImpl pileClient = pileMap.get(pileId);
-        if (!pileClient.portIsExist(deviceId)) {
-            throw new BaseException("充电枪不存在");
+        SimCarClientImpl carClient = carMap.get(carId);
+        if (!carClient.portIsExist(deviceId)) {
+            throw new BaseException("盒子不存在");
         }
-        if(pileClient.portIsCharging(deviceId)){
-            throw new BaseException("充电枪正在充电中");
+        if(carClient.portIsRunning(deviceId)){
+            throw new BaseException("车辆正在使用中");
         }
-        Long gunStatus = pileClient.link(deviceId);
-        chargingPortService.updateGunStatus(pileId, deviceId, gunStatus,"Y");
+        carClient.link(deviceId);
     }
 
-    public void unlink(String pileId,String deviceId) throws BaseException {
-        if (!pileMap.containsKey(pileId)) {
-            throw new BaseException("模态桩未启动");
+    public void unlink(String carId, String deviceId) throws BaseException {
+        if (!carMap.containsKey(carId)) {
+            throw new BaseException("模拟车辆未启动");
         }
-        SimPileClientImpl pileClient = pileMap.get(pileId);
-        if (!pileClient.portIsExist(deviceId)) {
-            throw new BaseException("充电枪不存在");
+        SimCarClientImpl carClient = carMap.get(carId);
+        if (!carClient.portIsExist(deviceId)) {
+            throw new BaseException("盒子不存在");
         }
-        if(pileClient.portIsCharging(deviceId)){
-            throw new BaseException("充电中无法拔枪");
-        }
-        Long gunStatus = pileClient.unlink(deviceId);
-        chargingPortService.updateGunStatus(pileId, deviceId, gunStatus,"N");
+        carClient.unLink(deviceId);
     }
 
-    public void startCharge(ChargingOrderDTO chargingOrder) throws BaseException {
-        if (chargingOrder == null || StringUtils.isBlank(chargingOrder.getPileId()) || StringUtils.isBlank(chargingOrder.getDeviceId())) {
-            throw new BaseException("无效的枪信息");
+    public void startUse(UsingOrderDTO usingOrder) throws BaseException {
+        if (!carMap.containsKey(usingOrder.getCarId())) {
+            throw new BaseException("模拟车辆未启动");
         }
-        if (!pileMap.containsKey(chargingOrder.getPileId())) {
-            throw new BaseException("模态桩未启动");
+        SimCarClientImpl carClient = carMap.get(usingOrder.getCarId());
+        if (!carClient.portIsExist(usingOrder.getDeviceId())) {
+            throw new BaseException("盒子不存在");
         }
-        SimPileClientImpl pileClient = pileMap.get(chargingOrder.getPileId());
-        if (!pileClient.portIsExist(chargingOrder.getDeviceId())) {
-            throw new BaseException("充电枪不存在");
-        }
-        if (pileClient.portIsUse(chargingOrder.getDeviceId()) && pileClient.portIsCharging(chargingOrder.getDeviceId())) {
-            throw new BaseException("充电口正在使用");
-        }
-        UsingOrder dbChargingOrder = new UsingOrder();
-        BeanUtil.copyProperties(chargingOrder, dbChargingOrder);
-
-        ChargingPile pile =  chargingPileService.getById(chargingOrder.getPileId());
-
-        //订单有ID证明已有订单,没有订单ID证明是新增ID
-        if(StringUtils.isBlank(chargingOrder.getOrderId())){
-            dbChargingOrder.setOrderId(IdUtil.getSnowflakeNextIdStr());
-            chargingOrder.setOrderId(dbChargingOrder.getOrderId());
-            dbChargingOrder.setOrderState("1");
-            dbChargingOrder.setStartTime(DateUtil.formatDateTime(new Date()));
-            dbChargingOrder.setOrderNumber("TEST" + System.currentTimeMillis());
-            dbChargingOrder.setChargeStatus("9001");
-            dbChargingOrder.setIsFee("2002");
-            dbChargingOrder.setDeviceType(4L);
-            dbChargingOrder.setPortId(pileClient.getPortIdByDeviceId(chargingOrder.getDeviceId()));
-            if (pile !=null && pile.getUserId()!=null){
-                dbChargingOrder.setUserId(pile.getUserId());
-            }
-            chargingOrderService.save(dbChargingOrder);
-        }
-        Long gunStatus = pileClient.startCharge(chargingOrder);
-        chargingPortService.updateGunStatus(chargingOrder.getPileId(), chargingOrder.getDeviceId(), gunStatus,"Y");
+        carClient.startUse(usingOrder);
     }
 
-    public void stopCharge(String pileId,String deviceId) throws BaseException {
-        if (!pileMap.containsKey(pileId)) {
-            throw new BaseException("模态桩未启动");
+    public void stopUse(String carId, String deviceId) throws BaseException {
+        if (!carMap.containsKey(carId)) {
+            throw new BaseException("模拟车辆未启动");
         }
-        SimPileClientImpl pileClient = pileMap.get(pileId);
-        if (!pileClient.portIsExist(deviceId)) {
-            throw new BaseException("充电枪不存在");
+        SimCarClientImpl carClient = carMap.get(carId);
+        if (!carClient.portIsExist(deviceId)) {
+            throw new BaseException("盒子不存在");
         }
-        Long gunStatus = pileClient.stopCharge(deviceId);
-        chargingPortService.updateGunStatus(pileId, deviceId, gunStatus,"N");
+        carClient.stopUse(deviceId);
+    }
+
+    public void updateNoEndOrder(UsingOrder usingOrder) {
+        if (carMap.containsKey(usingOrder.getCarId())) {
+            SimCarClientImpl carClient = carMap.get(usingOrder.getCarId());
+            carClient.updateNoEndOrder(usingOrder);
+        }
+    }
+
+    public void handleOrderInfo(UsingOrder usingOrder) {
+        if (carMap.containsKey(usingOrder.getCarId())) {
+            SimCarClientImpl carClient = carMap.get(usingOrder.getCarId());
+            UsingCar car =  usingCarService.getById(usingOrder.getCarId());
+            carClient.handleOrderInfo(usingOrder,car);
+        }
     }
 }

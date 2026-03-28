@@ -4,7 +4,7 @@ import java.util.List;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.hcp.common.core.web.domain.AjaxResult;
 import com.hcp.system.api.domain.UsingPort;
-import com.hcp.system.api.domain.vo.PilePortVO;
+import com.hcp.system.api.domain.vo.CarPortVO;
 import com.hcp.system.api.domain.vo.BoxInfoReqVO;
 
 /**
@@ -80,7 +80,7 @@ public interface IUsingPortService
      */
     void updateGunStatus(String carId, String box, String gunInsert);
 
-    List<PilePortVO> queryPortInfoVo(BoxInfoReqVO boxInfoReqVO);
+    List<CarPortVO> queryPortInfoVo(BoxInfoReqVO boxInfoReqVO);
 
     List<UsingPort> selectPortByCarId(String carId);
 }

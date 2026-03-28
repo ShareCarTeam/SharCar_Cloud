@@ -4,8 +4,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hcp.common.core.domain.R;
 import com.hcp.common.core.web.controller.BaseController;
 import com.hcp.system.api.RemoteUsingService;
-import com.hcp.system.api.domain.vo.UsingPileVO;
-import com.hcp.system.api.domain.vo.UsingPort;
+import com.hcp.system.api.domain.vo.UsingCarVO;
+import com.hcp.system.api.domain.UsingPort;
 import com.hcp.system.api.domain.vo.BoxDetailVo;
 import com.hcp.system.api.domain.vo.BoxInfoReqVO;
 import com.hcp.system.api.domain.vo.BoxVO;
@@ -45,9 +45,9 @@ public class UsingController extends BaseController {
 
 
 
-    @GetMapping("/getUsingPileData")
-    public R<UsingPileVO> getUsingPileData(@RequestParam("key") String key) {
-        R<UsingPileVO> data = remoteUsingService.queryUsingPileData(key);
+    @GetMapping("/getUsingCarData")
+    public R<UsingCarVO> getUsingCarData(@RequestParam("key") String key) {
+        R<UsingCarVO> data = remoteUsingService.queryUsingCarData(key);
         return  data;
     }
 
@@ -81,7 +81,7 @@ public class UsingController extends BaseController {
                 vehicle.put("vehicleId", "L" + box.getStationId());
                 vehicle.put("latitude", box.getLat());
                 vehicle.put("longitude", box.getLng());
-                // BoxVO doesn't have battery, assume 100% or calculate from piles if needed
+                // BoxVO doesn't have battery, assume 100% or calculate from car if needed
                 vehicle.put("battery", 100); 
                 vehicle.put("type", box.getStationName() != null ? box.getStationName() : "Logistics Van");
                 vehicle.put("address", box.getAddress());

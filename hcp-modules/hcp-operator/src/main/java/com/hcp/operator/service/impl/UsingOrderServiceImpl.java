@@ -20,13 +20,13 @@ import com.alibaba.fastjson2.JSONObject;
 import com.hcp.common.core.domain.R;
 import com.hcp.common.core.web.domain.AjaxResult;
 import com.hcp.common.security.utils.SecurityUtils;
-import com.hcp.operator.constant.ChargeStatus;
+import com.hcp.operator.constant.UseStatus;
 import com.hcp.operator.constant.FeeConstant;
 import com.hcp.operator.constant.OrderState;
 import com.hcp.operator.domain.ManagerTotalDataVO;
-import com.hcp.operator.domain.QueryChargePileVo;
+import com.hcp.operator.domain.QueryUsingCarVo;
 import com.hcp.operator.mapper.*;
-import com.hcp.operator.service.IUsingPileService;
+import com.hcp.operator.service.IUsingCarService;
 import com.hcp.operator.service.IUsingPortService;
 import com.hcp.operator.utils.RandomUtil;
 import com.hcp.operator.websocket.WebSocket;
@@ -61,7 +61,7 @@ public class UsingOrderServiceImpl implements IUsingOrderService
     @Autowired
     private UsingPortMapper usingPortMapper;
     @Autowired
-    private UsingPileMapper usingPileMapper;
+    private UsingCarMapper usingCarMapper;
     @Autowired
     private MemberMapper memberMapper;
     @Autowired
@@ -168,7 +168,7 @@ public class UsingOrderServiceImpl implements IUsingOrderService
     }
 
     @Override
-    public ManagerTotalDataVO getManageTotalData(QueryChargePileVo pileVo) {
+    public ManagerTotalDataVO getManageTotalData(QueryUsingCarVo pileVo) {
 
         Long userId = SecurityUtils.getUserId();
         // 非管理员或未选择用户 则查询当前用户数据
@@ -186,12 +186,12 @@ public class UsingOrderServiceImpl implements IUsingOrderService
         vo.setUseFee(vo.getUseFee().setScale(2, RoundingMode.HALF_UP));
         vo.setServiceFee(vo.getServiceFee().setScale(2, RoundingMode.HALF_UP));
 
-        vo.setConsumePower(vo.getConsumePower().setScale(2,RoundingMode.HALF_UP));
+        vo.setTotalDistance(vo.getTotalDistance().setScale(2,RoundingMode.HALF_UP));
         vo.setUseTimes(vo.getSumCount());
 
 
-        Integer realHour = Integer.valueOf(vo.getRealHour());
-        String lastTotalHour  =    realHour / 60 + "小时" + realHour % 60 + "分钟";
+        Integer realHourValue = Integer.valueOf(vo.getRealHour());
+        String lastTotalHour  =    realHourValue / 60 + "小时" + realHourValue % 60 + "分钟";
 
         vo.setRealHour(lastTotalHour);
 
@@ -200,8 +200,8 @@ public class UsingOrderServiceImpl implements IUsingOrderService
 
     @Override
     public UsingOrder startUseOrder(String carId, String box, Long userId, BigDecimal amount, Integer hour) {
-        UsingPile usingPile = usingPileMapper.selectById(carId);
-        Assert.notNull(usingPile,"小车未录入");
+        UsingCar usingCar = usingCarMapper.selectById(carId);
+        Assert.notNull(usingCar,"小车未录入");
         UsingPort usingPort = usingPortMapper.selectPort(carId, box);
         Assert.notNull(usingPort,"盒子信息不存在");
         if (null==userId){
@@ -231,7 +231,7 @@ public class UsingOrderServiceImpl implements IUsingOrderService
         
         //启动模拟器使用
         usingOrder.setDeviceId(usingPort.getPortId().toString());
-        R<String> stringR = simulatorService.startCharge(usingOrder);
+        R<String> stringR = simulatorService.startUse(usingOrder);
         log.info("模拟器启动结果:{}", JSONObject.toJSONString(stringR));
         return usingOrder;
     }
@@ -241,7 +241,7 @@ public class UsingOrderServiceImpl implements IUsingOrderService
     public void stopUsingOrder(String carId, String box) {
         UsingPort usingPort = usingPortMapper.selectPort(carId, box);
         Assert.notNull(usingPort,"盒子信息为空");
-        UsingOrder  order = usingOrderMapper.findUsingOrder(carId,usingPort.getPortId(),ChargeStatus.CHARGING);
+        UsingOrder  order = usingOrderMapper.findUsingOrder(carId,usingPort.getPortId(),UseStatus.USING);
         Assert.notNull(order,"订单信息未找到");
         usingOrderMapper.updateById(order);
         OrderLog orderLog = new OrderLog();
@@ -252,7 +252,7 @@ public class UsingOrderServiceImpl implements IUsingOrderService
         orderLog.setTenantId(usingPort.getTenantId());
         orderLog.setCreateTime(new Date());
         orderLogMapper.insertOrderLog(orderLog);
-        R<String> stringR = simulatorService.stopCharge(carId, box);
+        R<String> stringR = simulatorService.stopUse(carId, box);
         log.info("模拟器停止使用结果:{}", JSONObject.toJSONString(stringR));
     }
 
@@ -263,11 +263,12 @@ public class UsingOrderServiceImpl implements IUsingOrderService
         order.setUseFee(useFee);
         order.setOrdergold(String.valueOf(totalAmount));
         order.setServiceFee(serviceFee);
+        order.setUsingDistance(usingDistance);
         order.setRealEndTime(DateUtil.parseDateTime(endTime));
         long realHour = DateUtil.between(DateUtil.parseDateTime(startTime), DateUtil.parseDateTime(endTime), DateUnit.HOUR);
         order.setRealHour(String.valueOf(realHour));
         order.setOrderState(OrderState.PAYED);
-        order.setUseStatus(ChargeStatus.FINISH_CHARGE);
+        order.setUseStatus(UseStatus.FINISH_USE);
         order.setPayTime(new Date());
         usingOrderMapper.updateById(order);
         OrderLog orderLog = new OrderLog();
@@ -284,7 +285,7 @@ public class UsingOrderServiceImpl implements IUsingOrderService
     public void updateOrderStart(String orderId, String carId, String box, String startResult, String failReason) {
         UsingOrder order = usingOrderMapper.selectById(orderId);
         Assert.notNull(order,"订单信息为空");
-        order.setUseStatus(ChargeStatus.CHARGING);
+        order.setUseStatus(UseStatus.USING);
         usingOrderMapper.updateById(order);
         OrderLog orderLog = new OrderLog();
         orderLog.setOrderNumber(order.getOrderNumber());
@@ -300,7 +301,7 @@ public class UsingOrderServiceImpl implements IUsingOrderService
     public void updateOrderStop(String carId, String box, String stopResult, String failReason) {
         UsingPort usingPort = usingPortMapper.selectPort(carId, box);
         Assert.notNull(usingPort,"盒子信息为空");
-        UsingOrder  order = usingOrderMapper.findUsingOrder(carId,usingPort.getPortId(),ChargeStatus.CHARGING);
+        UsingOrder  order = usingOrderMapper.findUsingOrder(carId,usingPort.getPortId(),UseStatus.USING);
         Assert.notNull(order,"使用中订单信息未找到");
         order.setEndTime(LocalDateTimeUtil.format(LocalDateTime.now(),"yyyy-MM-dd HH:mm:ss"));
         order.setOrderState(OrderState.SETTLE);
@@ -320,8 +321,9 @@ public class UsingOrderServiceImpl implements IUsingOrderService
         log.info("收到实时使用数据:订单号:{},soc:{},已走路程:{},已用金额:{}",orderId,soc,usingDistance,usePrice);
         UsingOrder order = usingOrderMapper.selectById(orderId);
         Assert.notNull(order,"订单信息为空");
-        order.setUseStatus(ChargeStatus.CHARGING);
+        order.setUseStatus(UseStatus.USING);
         order.setOrdergold(String.valueOf(usePrice));
+        order.setUsingDistance(usingDistance);
         
         long diffInMillis = DateUtil.between(DateUtil.parseDateTime(order.getStartTime()), new Date(), DateUnit.MS);
         double diffInHours = diffInMillis / 3600000.0;
@@ -330,8 +332,8 @@ public class UsingOrderServiceImpl implements IUsingOrderService
         order.setRealHour(formattedHours);
         
         usingOrderMapper.updateById(order);
-        MessageDto messageDto  = MessageDto.builder().hasChargePower(BigDecimal.valueOf(usingDistance))
-                .totalFee(usePrice).chargeMin((int) DateUtil.between(DateUtil.parseDateTime(order.getStartTime()),new Date(),DateUnit.MINUTE)).preEndMin(12).soc(Integer.valueOf(soc)).build();
+        MessageDto messageDto  = MessageDto.builder().hasUsingDistance(BigDecimal.valueOf(usingDistance))
+                .totalFee(usePrice).useMin((int) DateUtil.between(DateUtil.parseDateTime(order.getStartTime()),new Date(),DateUnit.MINUTE)).preEndMin(12).soc(Integer.valueOf(soc)).build();
         WebSocket.sendMessageToOrder(orderId, JSONUtil.toJsonStr(messageDto));
     }
 

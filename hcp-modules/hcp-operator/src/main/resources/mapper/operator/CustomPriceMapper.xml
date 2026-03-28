@@ -13,7 +13,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="type"    column="type"    />
         <result property="granternum"    column="granternum"    />
         <result property="granterprice"    column="granterprice"    />
-        <result property="pileId"    column="pile_id"    />
+        <result property="carId"    column="car_id"    />
         <result property="ruleId"    column="rule_id"    />
         <result property="delFlag"    column="del_flag"    />
         <result property="servicePrice"    column="service_price"    />
@@ -27,22 +27,22 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </resultMap>
 
     <sql id="selectCustomPriceVo">
-        select price_id, charge_type, time, price, hours, type, granternum, granterprice, pile_id, rule_id, del_flag, service_price, min_watt, max_watt, create_time, update_time, price_type, rang_time, tenant_id from c_custom_price
+        select price_id, charge_type, time, price, hours, type, granternum, granterprice, car_id, rule_id, del_flag, service_price, min_watt, max_watt, create_time, update_time, price_type, rang_time, tenant_id from c_custom_price
     </sql>
 
     <select id="selectCustomPriceList"   resultMap="CustomPriceResult">
         <include refid="selectCustomPriceVo"/>
         <where>
-            <if test="query.pileId != null  and query.pileId != ''"> and pile_id = #{query.pileId}</if>
+            <if test="query.carId != null  and query.carId != ''"> and car_id = #{query.carId}</if>
             <if test="query.ruleId != null  and query.ruleId != ''"> and rule_id = #{query.ruleId}</if>
             <if test="query.servicePrice != null "> and service_price = #{query.servicePrice}</if>
             <if test="query.priceType != null "> and price_type = #{query.priceType}</if>
         </where>
     </select>
-    <select id="getPilePrice" resultType="com.hcp.operator.domain.CustomPrice">
-        <include refid="selectCustomPriceVo"/> where pile_id = #{pileId}
+    <select id="getCarPrice" resultType="com.hcp.operator.domain.CustomPrice">
+        <include refid="selectCustomPriceVo"/> where car_id = #{carId}
     </select>
-    <select id="queryPriceByPlotId" resultType="com.hcp.system.api.domain.vo.PriceVO"
+    <select id="queryPriceByBoxId" resultType="com.hcp.system.api.domain.vo.PriceVO"
             parameterType="java.util.HashMap">
         select price_id id,
                price,
@@ -54,9 +54,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         from c_custom_price ccp
         where del_flag = 0
           and rule_id in (select ccp2.wx_rule_id
-                          from c_charging_pile ccp2
-                                   left join c_charging_station cp on cp.station_id = ccp2.station_id
-                          where cp.station_id = #{map.plotId}
+                          from c_using_pile ccp2
+                                   left join c_using_station cp on cp.station_id = ccp2.station_id
+                          where cp.station_id = #{map.boxId}
                             and ccp2.device_type = #{map.deviceType})
     </select>
 

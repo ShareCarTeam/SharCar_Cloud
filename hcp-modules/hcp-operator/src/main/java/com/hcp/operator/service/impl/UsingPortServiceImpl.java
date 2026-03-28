@@ -4,7 +4,7 @@ import java.util.List;
 
 import com.hcp.common.core.web.domain.AjaxResult;
 import com.hcp.system.api.domain.UsingPort;
-import com.hcp.system.api.domain.vo.PilePortVO;
+import com.hcp.system.api.domain.vo.CarPortVO;
 import com.hcp.system.api.domain.vo.BoxInfoReqVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -68,7 +68,7 @@ public class UsingPortServiceImpl implements IUsingPortService
     {
         Page mpPage =new Page(Convert.toLong(ServletUtils.getParameterToInt(MybatisPageConstants.PAGE_NUM),1L)
                 ,Convert.toLong(ServletUtils.getParameterToInt(MybatisPageConstants.PAGE_SIZE),10L));
-        return usingPortMapper.selectChargingPortList(mpPage,usingPort);
+        return usingPortMapper.selectUsingPortList(mpPage,usingPort);
     }
     /**
      * 查询车辆端口列表
@@ -79,7 +79,7 @@ public class UsingPortServiceImpl implements IUsingPortService
     @Override
     public List<UsingPort> selectUsingPortList(UsingPort usingPort)
     {
-        return usingPortMapper.selectChargingPortList(usingPort);
+        return usingPortMapper.selectUsingPortList(usingPort);
     }
 
     /**
@@ -116,7 +116,7 @@ public class UsingPortServiceImpl implements IUsingPortService
     @Override
     public int deleteUsingPortByPortIds(Long[] portIds)
     {
-        return usingPortMapper.deleteChargingPortByPortIds(portIds);
+        return usingPortMapper.deleteUsingPortByPortIds(portIds);
     }
 
     /**
@@ -162,7 +162,7 @@ public class UsingPortServiceImpl implements IUsingPortService
     }
 
     @Override
-    public List<PilePortVO> queryPortInfoVo(BoxInfoReqVO boxInfoReqVO) {
+    public List<CarPortVO> queryPortInfoVo(BoxInfoReqVO boxInfoReqVO) {
         return usingPortMapper.queryPortInfoVo(boxInfoReqVO);
     }
 

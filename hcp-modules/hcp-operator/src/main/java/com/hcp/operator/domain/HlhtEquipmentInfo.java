@@ -19,16 +19,16 @@ public class HlhtEquipmentInfo extends TenantEntity
 {
     private static final long serialVersionUID = 1L;
 
-    /** 充电设备唯一标识，运营商自定义，运营商内唯一 */
+    /** 设备唯一标识，运营商自定义，运营商内唯一 */
     @TableId
     private String equipmentId;
 
-    /** 是否支持即插即充 */
-    @Excel(name = "是否支持即插即充")
+    /** 是否支持即插即用 */
+    @Excel(name = "是否支持即插即用")
     private String svin;
 
-    /** 是否支持自动调节功率 */
-    @Excel(name = "是否支持自动调节功率")
+    /** 是否支持自动调节 */
+    @Excel(name = "是否支持自动调节")
     private String sautoPower;
 
     /** 设备分类 */
@@ -43,8 +43,8 @@ public class HlhtEquipmentInfo extends TenantEntity
     @Excel(name = "设备类型")
     private String equipmentType;
 
-    /** 充电设备总功率 */
-    @Excel(name = "充电设备总功率")
+    /** 设备总里程/功率等 */
+    @Excel(name = "设备总里程")
     private BigDecimal power;
 
     /** 设备生产商组织机构代码 */
@@ -63,32 +63,20 @@ public class HlhtEquipmentInfo extends TenantEntity
     @Excel(name = "设备生产日期")
     private String productionDate;
 
-    /** 充电设备经度 */
-    @Excel(name = "充电设备经度")
+    /** 设备经度 */
+    @Excel(name = "设备经度")
     private BigDecimal equipmentLng;
 
-    /** 充电设备纬度 */
-    @Excel(name = "充电设备纬度")
+    /** 设备纬度 */
+    @Excel(name = "设备纬度")
     private BigDecimal equipmentLat;
 
-    /** 充电设备名称 */
-    @Excel(name = "充电设备名称")
+    /** 设备名称 */
+    @Excel(name = "设备名称")
     private String equipmentName;
 
-    /** 额定电压上限 */
-    @Excel(name = "额定电压上限")
-    private Long voltageUpperLimits;
-
-    /** 额定电压下限 */
-    @Excel(name = "额定电压下限")
-    private Long voltageLowerLimits;
-
-    /** 额定电流 */
-    @Excel(name = "额定电流")
-    private Long current;
-
-    /** 充电站 */
-    @Excel(name = "充电站")
+    /** 站点 */
+    @Excel(name = "站点")
     private String stationId;
 
 

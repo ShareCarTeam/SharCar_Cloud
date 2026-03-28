@@ -44,7 +44,7 @@ public interface CustomPriceMapper extends BaseMapperX<CustomPrice>
 
     //忽略租户获取价格列表
     @InterceptorIgnore(tenantLine = "1")
-    List<CustomPrice> getPilePrice(@Param("pileId") String pileId);
+    List<CustomPrice> getCarPrice(@Param("carId") String carId);
     @InterceptorIgnore(tenantLine = "1")
-    List<PriceVO> queryPriceByPlotId(@Param("map") HashMap<String, String> map);
+    List<PriceVO> queryPriceByBoxId(@Param("map") HashMap<String, String> map);
 }

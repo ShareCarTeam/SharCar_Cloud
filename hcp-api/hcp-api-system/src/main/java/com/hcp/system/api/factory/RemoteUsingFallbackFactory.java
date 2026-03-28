@@ -5,12 +5,11 @@ import com.hcp.common.core.domain.R;
 import com.hcp.system.api.domain.Bo.FeeRangeTime;
 import com.hcp.system.api.RemoteUsingService;
 import com.hcp.system.api.domain.UsingOrder;
-import com.hcp.system.api.domain.UsingPile;
-import com.hcp.system.api.domain.vo.UsingPileVO;
+import com.hcp.system.api.domain.UsingCar;
+import com.hcp.system.api.domain.vo.UsingCarVO;
 import com.hcp.system.api.domain.vo.BoxDetailVo;
 import com.hcp.system.api.domain.vo.BoxInfoReqVO;
 import com.hcp.system.api.domain.vo.BoxVO;
-import com.hcp.system.api.domain.vo.ChargingPileVO;
 import org.springframework.cloud.openfeign.FallbackFactory;
 import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
@@ -28,7 +27,7 @@ public class RemoteUsingFallbackFactory implements FallbackFactory<RemoteUsingSe
             }
 
             @Override
-            public R<UsingPile> checkPile(String carId) {
+            public R<UsingCar> checkCar(String carId) {
                 return R.fail("注册处理失败" + cause.getMessage());
             }
 
@@ -79,8 +78,8 @@ public class RemoteUsingFallbackFactory implements FallbackFactory<RemoteUsingSe
             }
 
             @Override
-            public R<UsingPileVO> queryUsingPileData(String carId) {
-                return R.fail("queryUsingPileData失败" + cause.getMessage());
+            public R<UsingCarVO> queryUsingCarData(String carId) {
+                return R.fail("queryUsingCarData失败" + cause.getMessage());
             }
 
             @Override

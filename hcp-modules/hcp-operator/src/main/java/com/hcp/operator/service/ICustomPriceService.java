@@ -70,7 +70,7 @@ public interface ICustomPriceService
      */
     int deleteCustomPriceByPriceId(Long priceId);
 
-    List<FeeRangeTime> getPriceByPileId(String pileId);
+    List<FeeRangeTime> getPriceByCarId(String carId);
 
-    List<PriceVO> queryPriceByPlotId(HashMap<String, String> map);
+    List<PriceVO> queryPriceByBoxId(HashMap<String, String> map);
 }

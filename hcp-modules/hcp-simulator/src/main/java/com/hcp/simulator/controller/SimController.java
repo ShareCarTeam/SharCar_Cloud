@@ -3,7 +3,7 @@ package com.hcp.simulator.controller;
 import com.hcp.common.core.domain.R;
 import com.hcp.common.core.exception.base.BaseException;
 import com.hcp.simulator.common.SimCenter;
-import com.hcp.simulator.dto.ChargingOrderDTO;
+import com.hcp.simulator.dto.UsingOrderDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -14,108 +14,108 @@ import org.springframework.web.bind.annotation.*;
 
 @Log4j2
 @RestController
-@RequestMapping("/evcs/sim/v1")
-@Tag(name = "模拟充电桩")
+@RequestMapping("/sim/v1")
+@Tag(name = "模拟物流车")
 public class SimController {
 
     @Autowired
     private SimCenter simCenter;
 
-    @Operation(summary = "启动模拟充电桩")
+    @Operation(summary = "启动模拟车辆")
     @GetMapping("/start")
-    public R<String> start(@Parameter(description = "充电桩ID") String pileId) {
+    public R<String> start(@Parameter(description = "车辆ID") String carId) {
         try {
             log.info("sim-api-start");
-            if (StringUtils.isBlank(pileId)) {
-                return R.fail("充电桩编号无效");
+            if (StringUtils.isBlank(carId)) {
+                return R.fail("车辆编号无效");
             }
             log.info("sim-api-start-check");
-            if (simCenter.isOnline(pileId)) {
-                return R.fail("充电桩已启动，请勿重复启动");
+            if (simCenter.isOnline(carId)) {
+                return R.fail("车辆已启动，请勿重复启动");
             }
             log.info("sim-api-start-run");
-            simCenter.start(pileId);
+            simCenter.start(carId);
         } catch (BaseException ex) {
-            log.error("模拟桩启动失败", ex);
+            log.error("模拟车辆启动失败", ex);
             return R.fail(ex.getDefaultMessage());
         }
         return R.ok("启动成功");
     }
 
-    @Operation(summary = "停止模拟充电桩")
+    @Operation(summary = "停止模拟车辆")
     @GetMapping("/stop")
-    public R<String> stop(@Parameter(description = "充电桩ID") String pileId) {
-        if (StringUtils.isBlank(pileId)) {
-            return R.fail("充电桩编号无效");
+    public R<String> stop(@Parameter(description = "车辆ID") String carId) {
+        if (StringUtils.isBlank(carId)) {
+            return R.fail("车辆编号无效");
         }
         try {
-            simCenter.stop(pileId);
+            simCenter.stop(carId);
             return R.ok("停止成功");
         } catch (BaseException ex) {
-            log.error("模拟桩停止失败", ex);
+            log.error("模拟车辆停止失败", ex);
             return R.fail(ex.getDefaultMessage());
         }
     }
 
-    @Operation(summary = "插枪")
+    @Operation(summary = "归还/取出遥控")
     @GetMapping("/link")
-    public R<String> link(@Parameter(description = "充电桩ID") String pileId,@Parameter(description = "端口-设备ID") String deviceId) {
-        if (StringUtils.isBlank(pileId) || StringUtils.isBlank(deviceId)) {
-            return R.fail("充电桩编号或设备编号无效");
+    public R<String> link(@Parameter(description = "车辆ID") String carId, @Parameter(description = "盒子-设备ID") String deviceId) {
+        if (StringUtils.isBlank(carId) || StringUtils.isBlank(deviceId)) {
+            return R.fail("车辆编号或盒子编号无效");
         }
         try {
-            simCenter.link(pileId, deviceId);
-            return R.ok("插枪成功");
+            simCenter.link(carId, deviceId);
+            return R.ok("操作成功");
         } catch (BaseException ex) {
-            log.error("模拟桩插枪失败", ex);
+            log.error("模拟车辆操作失败", ex);
             return R.fail(ex.getDefaultMessage());
         }
     }
 
-    @Operation(summary = "拔枪")
+    @Operation(summary = "取出遥控")
     @GetMapping("/unlink")
-    public R<String> unLink(@Parameter(description = "充电桩ID") String pileId,@Parameter(description = "端口-设备ID") String deviceId) {
-        if (StringUtils.isBlank(pileId) || StringUtils.isBlank(deviceId)) {
-            return R.fail("充电桩编号或设备编号无效");
+    public R<String> unLink(@Parameter(description = "车辆ID") String carId, @Parameter(description = "盒子-设备ID") String deviceId) {
+        if (StringUtils.isBlank(carId) || StringUtils.isBlank(deviceId)) {
+            return R.fail("车辆编号或盒子编号无效");
         }
         try {
-            simCenter.unlink(pileId,deviceId);
-            return R.ok("拔枪成功");
+            simCenter.unlink(carId, deviceId);
+            return R.ok("操作成功");
         } catch (BaseException ex) {
-            log.error("模拟桩拔枪失败", ex);
+            log.error("模拟车辆操作失败", ex);
             return R.fail(ex.getDefaultMessage());
         }
     }
 
-    @Operation(summary = "开始充电")
-    @PostMapping("/startCharge")
-    public R<String> startCharge(@RequestBody ChargingOrderDTO chargingOrder) {
-        if(chargingOrder == null){
-            return R.fail("chargingOrder无效");
+    @Operation(summary = "开始使用")
+    @PostMapping("/startUse")
+    public R<String> startUse(@RequestBody UsingOrderDTO usingOrder) {
+        if(usingOrder == null){
+            return R.fail("usingOrder无效");
         }
-        if (StringUtils.isBlank(chargingOrder.getPileId()) || StringUtils.isBlank(chargingOrder.getDeviceId())) {
-            return R.fail("充电桩编号或设备编号无效");
+        if (StringUtils.isBlank(usingOrder.getCarId()) || StringUtils.isBlank(usingOrder.getDeviceId())) {
+            return R.fail("车辆编号或盒子编号无效");
         }
         try {
-            simCenter.startCharge(chargingOrder);
-            return R.ok("开始充电成功");
+            simCenter.startUse(usingOrder);
+            return R.ok("开始使用成功");
         } catch (BaseException e) {
-            log.error("开始充电失败", e);
+            log.error("开始使用失败", e);
             return R.fail(e.getDefaultMessage());
         }
     }
 
-    @Operation(summary = "停止充电")
-    @GetMapping("/endCharge")
-    public R<String> endCharge(@Parameter(description = "充电桩编号") String pileId,@Parameter(description = "设备-端口ID") String deviceId) {
-        if (StringUtils.isBlank(pileId) || deviceId == null) {
-            return R.fail("充电桩编号或设备编号无效");
+    @Operation(summary = "停止使用")
+    @GetMapping("/endUse")
+    public R<String> endUse(@Parameter(description = "车辆编号") String carId, @Parameter(description = "设备-盒子ID") String deviceId) {
+        if (StringUtils.isBlank(carId) || deviceId == null) {
+            return R.fail("车辆编号或盒子编号无效");
         }
         try {
-            simCenter.stopCharge(pileId,deviceId);
-            return R.ok("停止充电成功");
+            simCenter.stopUse(carId, deviceId);
+            return R.ok("停止使用成功");
         } catch (BaseException ex) {
-            log.error("停止充电失败", ex);
+            log.error("停止使用失败", ex);
             return R.fail(ex.getDefaultMessage());
         }
     }

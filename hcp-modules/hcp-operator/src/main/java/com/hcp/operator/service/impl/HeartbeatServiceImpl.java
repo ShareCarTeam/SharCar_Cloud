@@ -12,7 +12,7 @@ import com.hcp.common.core.text.Convert;
 import com.hcp.common.core.utils.ServletUtils;
 import com.hcp.common.mybatisplus.constant.MybatisPageConstants;
 /**
- * 充电桩心跳数据Service业务层处理
+ * 车辆心跳数据Service业务层处理
  *
  * @author hcp
  * @date 2024-08-06
@@ -24,22 +24,22 @@ public class HeartbeatServiceImpl implements IHeartbeatService
     private HeartbeatMapper heartbeatMapper;
 
     /**
-     * 查询充电桩心跳数据
+     * 查询车辆心跳数据
      *
-     * @param pileId 充电桩心跳数据主键
-     * @return 充电桩心跳数据
+     * @param carId 车辆心跳数据主键
+     * @return 车辆心跳数据
      */
     @Override
-    public Heartbeat selectHeartbeatByPileId(String pileId)
+    public Heartbeat selectHeartbeatByCarId(String carId)
     {
-        return heartbeatMapper.selectById(pileId);
+        return heartbeatMapper.selectById(carId);
     }
 
     /**
-     * 查询充电桩心跳数据列表-分页
+     * 查询车辆心跳数据列表-分页
      *
-     * @param heartbeat 充电桩心跳数据
-     * @return 充电桩心跳数据
+     * @param heartbeat 车辆心跳数据
+     * @return 车辆心跳数据
      */
     @Override
     public IPage<Heartbeat> selectHeartbeatPage(Heartbeat heartbeat)
@@ -49,10 +49,10 @@ public class HeartbeatServiceImpl implements IHeartbeatService
         return heartbeatMapper.selectHeartbeatList(mpPage,heartbeat);
     }
     /**
-     * 查询充电桩心跳数据列表
+     * 查询车辆心跳数据列表
      *
-     * @param heartbeat 充电桩心跳数据
-     * @return 充电桩心跳数据
+     * @param heartbeat 车辆心跳数据
+     * @return 车辆心跳数据
      */
     @Override
     public List<Heartbeat> selectHeartbeatList(Heartbeat heartbeat)
@@ -61,9 +61,9 @@ public class HeartbeatServiceImpl implements IHeartbeatService
     }
 
     /**
-     * 新增充电桩心跳数据
+     * 新增车辆心跳数据
      *
-     * @param heartbeat 充电桩心跳数据
+     * @param heartbeat 车辆心跳数据
      * @return 结果
      */
 
@@ -74,15 +74,15 @@ public class HeartbeatServiceImpl implements IHeartbeatService
     }
 
     /**
-     * 修改充电桩心跳数据
+     * 修改车辆心跳数据
      *
-     * @param heartbeat 充电桩心跳数据
+     * @param heartbeat 车辆心跳数据
      * @return 结果
      */
     @Override
     public int updateHeartbeat(Heartbeat heartbeat)
     {
-        Heartbeat selected = heartbeatMapper.getById(heartbeat.getPileId());
+        Heartbeat selected = heartbeatMapper.getById(heartbeat.getCarId());
         if (null == selected){
             return heartbeatMapper.insertHeartBeat(heartbeat);
         }
@@ -90,26 +90,26 @@ public class HeartbeatServiceImpl implements IHeartbeatService
     }
 
     /**
-     * 批量删除充电桩心跳数据
+     * 批量删除车辆心跳数据
      *
-     * @param pileIds 需要删除的充电桩心跳数据主键
+     * @param carIds 需要删除的车辆心跳数据主键
      * @return 结果
      */
     @Override
-    public int deleteHeartbeatByPileIds(String[] pileIds)
+    public int deleteHeartbeatByCarIds(String[] carIds)
     {
-        return heartbeatMapper.deleteHeartbeatByPileIds(pileIds);
+        return heartbeatMapper.deleteHeartbeatByCarIds(carIds);
     }
 
     /**
-     * 删除充电桩心跳数据信息
+     * 删除车辆心跳数据信息
      *
-     * @param pileId 充电桩心跳数据主键
+     * @param carId 车辆心跳数据主键
      * @return 结果
      */
     @Override
-    public int deleteHeartbeatByPileId(String pileId)
+    public int deleteHeartbeatByCarId(String carId)
     {
-        return heartbeatMapper.deleteById(pileId);
+        return heartbeatMapper.deleteById(carId);
     }
 }

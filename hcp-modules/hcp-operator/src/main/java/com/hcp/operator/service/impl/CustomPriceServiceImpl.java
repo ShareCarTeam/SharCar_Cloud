@@ -118,8 +118,8 @@ public class CustomPriceServiceImpl implements ICustomPriceService
     }
 
     @Override
-    public List<FeeRangeTime> getPriceByPileId(String pileId) {
-        List<CustomPrice> customPrices = customPriceMapper.getPilePrice(pileId);
+    public List<FeeRangeTime> getPriceByCarId(String carId) {
+        List<CustomPrice> customPrices = customPriceMapper.getCarPrice(carId);
         if (CollUtil.isNotEmpty(customPrices)) {
             customPrices.sort(Comparator.comparing(CustomPrice::getPriceType));
             // 时间段信息
@@ -136,14 +136,13 @@ public class CustomPriceServiceImpl implements ICustomPriceService
             }
             // 按startTime排序rangeTimeList
             rangeTimeList.sort(Comparator.comparing(FeeRangeTime::getStartTime));
-            // 计算48个时间段每个时间段的价格编号
             return rangeTimeList;
         }
         return Collections.emptyList();
     }
 
     @Override
-    public List<PriceVO> queryPriceByPlotId(HashMap<String, String> map) {
-        return customPriceMapper.queryPriceByPlotId(map);
+    public List<PriceVO> queryPriceByBoxId(HashMap<String, String> map) {
+        return customPriceMapper.queryPriceByBoxId(map);
     }
 }

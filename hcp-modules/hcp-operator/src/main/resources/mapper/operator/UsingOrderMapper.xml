@@ -37,11 +37,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="invoiceId"    column="invoice_id"    />
         <result property="invoiceNo"    column="invoice_no"    />
         <result property="stopReason"    column="stop_reason"    />
+        <result property="usingDistance"    column="using_distance"    />
         <result property="tenantId"    column="tenant_id"    />
     </resultMap>
 
     <sql id="selectUsingOrderVo">
-        select order_id, user_Id, order_state, vehicle_id, port_id, start_time, end_time, order_number, use_status, is_fee, custom_price_id, hour, price, mobile, create_time, code, card_no, ordergold, order_type, out_trade_no, real_hour, real_end_time, refund_amount, use_fee, service_fee, pay_time, order_source, is_group_order, group_card_no, invoice_id, invoice_no, stop_reason, tenant_id from c_using_order
+        select order_id, user_Id, order_state, vehicle_id, port_id, start_time, end_time, order_number, use_status, is_fee, custom_price_id, hour, price, mobile, create_time, code, card_no, ordergold, order_type, out_trade_no, real_hour, real_end_time, refund_amount, use_fee, service_fee, pay_time, order_source, is_group_order, group_card_no, invoice_id, invoice_no, stop_reason, using_distance, tenant_id from c_using_order
     </sql>
 
     <select id="selectUsingOrderList"   resultMap="UsingOrderResult">
@@ -102,7 +103,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         IFNULL(SUM(IF(t1.order_state IN(3,7 ),t1.use_fee,0)),0) useFee,
         IFNULL(SUM(IF(t1.order_state IN(3,7 ),t1.service_fee,0)),0) serviceFee,
         IFNULL(COUNT(t1.order_state!=2),0) sumCount,
-        IFNULL(SUM(IF(t1.order_state IN(3,4,5,6,7 ),TIMESTAMPDIFF(MINUTE, t1.create_time, t1.real_end_time ),0)),0) realHour
+        IFNULL(COUNT(t1.order_state IN(3,4,5,6,7 )),0) useTimes,
+        IFNULL(SUM(IF(t1.order_state IN(3,4,5,6,7 ),TIMESTAMPDIFF(MINUTE, t1.create_time, t1.real_end_time ),0)),0) realHour,
+        IFNULL(SUM(IF(t1.order_state IN(3,4,5,6,7 ),t1.using_distance,0)),0) totalDistance
         FROM c_using_order t1
         LEFT JOIN c_using_pile t2 on t2.car_id = t1.vehicle_id
         LEFT JOIN c_using_station t3 on t3.station_id = t2.station_id
@@ -110,12 +113,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <if test="pileVo.userId!=null and pileVo.userId!=''">
             and t1.user_Id = #{pileVo.userId}
         </if>
-        <if test="pileVo.chargeNo!=null and pileVo.chargeNo!=''">
-            and t1.vehicle_id like CONCAT('%',#{pileVo.chargeNo},'%')
+        <if test="pileVo.carId!=null and pileVo.carId!=''">
+            and t1.vehicle_id like CONCAT('%',#{pileVo.carId},'%')
         </if>
 
-        <if test="pileVo.plotName!=null and pileVo.plotName!=''">
-            and t3.station_name like CONCAT('%',#{pileVo.plotName},'%')
+        <if test="pileVo.stationName!=null and pileVo.stationName!=''">
+            and t3.station_name like CONCAT('%',#{pileVo.stationName},'%')
         </if>
 
         <if test="pileVo.runningStatus!=null and pileVo.runningStatus!=''">
@@ -137,12 +140,12 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <if test="pileVo.userId!=null and pileVo.userId!=''">
             and t2.user_id = #{pileVo.userId}
         </if>
-        <if test="pileVo.chargeNo!=null and pileVo.chargeNo!=''">
-            and t2.car_id like CONCAT('%',#{pileVo.chargeNo},'%')
+        <if test="pileVo.carId!=null and pileVo.carId!=''">
+            and t2.car_id like CONCAT('%',#{pileVo.carId},'%')
         </if>
 
-        <if test="pileVo.plotName!=null and pileVo.plotName!=''">
-            and t3.station_name like CONCAT('%',#{pileVo.plotName},'%')
+        <if test="pileVo.stationName!=null and pileVo.stationName!=''">
+            and t3.station_name like CONCAT('%',#{pileVo.stationName},'%')
         </if>
 
         <if test="pileVo.runningStatus!=null and pileVo.runningStatus!=''">
@@ -160,7 +163,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         SELECT
             cco.*,
             tu.user_name AS userName,
-            ccp.name pileName,
+            ccp.name carName,
             cp.address,
             ccp2.NAME portName
         FROM

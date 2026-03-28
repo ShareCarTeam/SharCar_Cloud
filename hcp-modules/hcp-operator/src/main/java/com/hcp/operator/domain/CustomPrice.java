@@ -48,9 +48,9 @@ public class CustomPrice extends TenantEntity
     /** 授权加个 */
     private String granterprice;
 
-    /** 充电桩ID */
-    @Excel(name = "充电桩ID")
-    private String pileId;
+    /** 车辆ID */
+    @Excel(name = "车辆ID")
+    private String carId;
 
     /** 规则ID */
     @Excel(name = "规则ID")

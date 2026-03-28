@@ -1,21 +1,17 @@
 package com.hcp.system.api;
 
-import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hcp.common.core.constant.ServiceNameConstants;
 import com.hcp.common.core.domain.R;
 import com.hcp.system.api.domain.UsingOrder;
-import com.hcp.system.api.domain.ChargingPort;
 import com.hcp.system.api.domain.OrderLog;
-import com.hcp.system.api.factory.RemoteChargeOrderFallbackFactory;
-import com.hcp.system.api.factory.RemoteUserFallbackFactory;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 /**
- * 用户服务
+ * 用户订单服务
  *
  * @author vctgo
  */
@@ -40,5 +36,5 @@ public interface RemoteUseOrderService
     R<List<OrderLog>> queryOrderLogByOrderNumber( @RequestParam("orderNumber") String orderNumber);
 
     @PostMapping("/order/queryOrderList")
-    R<Page<UsingOrder>>  queryOrderList(@RequestBody UsingOrder chargingOrder);
+    R<Page<UsingOrder>>  queryOrderList(@RequestBody UsingOrder usingOrder);
 }

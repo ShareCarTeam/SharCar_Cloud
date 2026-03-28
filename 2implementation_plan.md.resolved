@@ -1,0 +1,562 @@
+# 共享电动物流车 — 完整架构设计方案 
+
+## 一、项目概述
+
+用户微信扫码物流车上的二维码 → 自动跳转小程序并打开车辆详情 → 确认用车 → 智能盒子打开 → 取出遥控器 → 关闭盒子开始计费 → 使用结束后点击归还 → 盒子打开 → 放回遥控器 → **RFID 标签识别**自动完成归还 → 结束计费。
+
+> [!NOTE]
+> 盒子内使用 **RFID 标签识别**（类似图书馆借还书的标签系统）来检测遥控器是否已放回，非 NFC。
+
+**技术栈：UniApp（Vue3 + Vite）**，编译到微信小程序平台，使用自建后端 API。
+
+---
+
+## 二、页面结构总览
+
+```mermaid
+graph TD
+    QR[微信扫码车上二维码] --> A{已登录?}
+    A -- 否 --> B[登录页 login]
+    A -- 是 --> C[车辆详情 vehicle-detail]
+    B --> C
+    C -- 确认用车 --> D[使用中 using]
+    D -- 点击归还 --> E[归还中 returning]
+    E -- RFID确认 --> F[订单完成 order-complete]
+    F --> G[首页 home]
+    G -- Tab --> H[订单列表 orders]
+    H --> I[订单详情 order-detail]
+    G -- Tab --> J[我的 profile]
+    J --> K[钱包 wallet]
+    J --> L[押金管理 deposit]
+    J --> M[信用分 credit]
+```
+
+### TabBar 页面（3 个）
+
+| Tab | 页面路径 | 图标 | 说明 |
+|-----|---------|------|------|
+| 首页 | `pages/home/home` | 🏠 | 扫码入口 + 进行中订单 |
+| 订单 | `pages/orders/orders` | 📋 | 历史订单列表 |
+| 我的 | `pages/profile/profile` | 👤 | 个人中心 |
+
+### 非 TabBar 页面（9 个）
+
+| 页面 | 路径 | 说明 |
+|------|------|------|
+| 登录 | `pages/login/login` | 微信一键登录 |
+| 车辆详情 | `pages/vehicle-detail/vehicle-detail` | 扫码直达，展示车辆 + 确认用车 |
+| 使用中 | `pages/using/using` | 计时计费 + 车辆状态 |
+| 归还中 | `pages/returning/returning` | 等待 RFID 标签确认 |
+| 订单完成 | `pages/order-complete/order-complete` | 费用明细 + 支付 |
+| 订单详情 | `pages/order-detail/order-detail` | 单笔订单详情 |
+| 钱包 | `pages/wallet/wallet` | 余额 + 充值 + 流水 |
+| 押金管理 | `pages/deposit/deposit` | 押金缴纳/退还/扣除记录 |
+| 信用分 | `pages/credit/credit` | 信用评分 + 违规记录 |
+
+---
+
+## 三、扫码直达流程（类共享单车模式）
+
+```mermaid
+sequenceDiagram
+    participant U as 用户
+    participant WX as 微信
+    participant MP as 小程序
+
+    U->>WX: 微信扫一扫（车上二维码）
+    Note right of WX: 二维码编码格式：<br/>https://domain.com/scan?vid=xxx
+    WX->>MP: 打开小程序，传入 scene 参数
+    MP->>MP: App.onLaunch 解析 scene/query
+    MP->>MP: 检查登录态
+    alt 未登录
+        MP->>U: 跳转登录页
+        U->>MP: 一键登录
+    end
+    MP->>U: 直接跳转车辆详情页（vehicleId=xxx）
+```
+
+> [!IMPORTANT]
+> 二维码需在微信公众平台配置「扫普通链接二维码打开小程序」规则，将 `https://domain.com/scan?vid=xxx` 映射到小程序路径 `pages/vehicle-detail/vehicle-detail?vid=xxx`。
+
+---
+
+## 四、信用与押金体系
+
+### 信用分规则
+
+| 信用等级 | 分数范围 | 权益 |
+|---------|---------|------|
+| 优秀 | 90-100 | 免押金用车 |
+| 良好 | 70-89 | 正常用车 |
+| 一般 | 50-69 | 需缴纳押金才能用车 |
+| 较差 | < 50 | 禁止用车 |
+
+新用户初始信用分：**80 分**
+
+### 违规扣分 & 扣押金规则
+
+| 违规行为 | 信用扣分 | 押金处罚 |
+|---------|---------|---------|
+| 超时未归还（>24h） | -20 | 扣除全部押金 |
+| 损坏车辆/盒子 | -30 | 扣除押金 + 赔偿 |
+| 遥控器未归还 | -40 | 扣除全部押金 |
+| 正常完成订单 | +1 | — |
+| 连续7天无违规 | +5 | — |
+
+### 押金规则
+- 默认押金金额：**¥200**
+- 信用分 ≥ 90 免押金
+- 押金可随时申请退还（无进行中订单时）
+- 违规时从押金中扣除罚款
+
+---
+
+## 五、各页面功能详细设计
+
+### 1. 登录页
+
+**功能：** 微信一键登录 → 检查信用分/押金状态 → 跳转目标页
+
+**UI 布局：**
+```
+┌──────────────────────────┐
+│         Logo             │
+│    共享电动物流车          │
+│                          │
+│    [  车辆插画  ]         │
+│                          │
+│  [ 📱 微信一键登录 ]      │
+│  ☑ 已阅读《用户协议》     │
+└──────────────────────────┘
+```
+
+### 2. 首页
+
+**功能：** 大扫码按钮 + 进行中订单悬浮卡片 + 信用分摘要
+
+```
+┌──────────────────────────┐
+│  共享电动物流车    信用 85 │
+├──────────────────────────┤
+│                          │
+│     [  🔍 扫码用车  ]     │ ← 大圆形按钮
+│                          │
+├──────────────────────────┤
+│  ⚡ 进行中订单            │ ← 有订单时显示
+│  京A·12345 · 00:15:30    │
+│  💰 预估 ¥8.50  [进入>]  │
+├──────────────────────────┤
+│  📢 公告通知区域          │
+└──────────────────────────┘
+```
+
+### 3. 车辆详情页（扫码直达）
+
+**功能：** 展示车辆信息 + 计费规则 + 押金/信用检查 + 确认用车
+
+```
+┌──────────────────────────┐
+│  ← 车辆详情               │
+├──────────────────────────┤
+│  🚛 京A·12345             │
+│  型号：XX物流车            │
+│  ⚡ 电量 85%  [████░]     │
+│  状态：✅ 可用             │
+├──────────────────────────┤
+│  💰 计费规则              │
+│  起步价 ¥5（含15分钟）     │
+│  超出 ¥0.5/分钟           │
+│  封顶 ¥99/天              │
+├──────────────────────────┤
+│  🛡️ 信用分 85 · 良好     │
+│  押金状态：已缴纳 ¥200    │
+├──────────────────────────┤
+│  [ ✅ 确认用车 ]          │
+└──────────────────────────┘
+```
+
+> [!NOTE]
+> 信用分不足时「确认用车」按钮变灰，提示「信用分不足，无法用车」或引导缴纳押金。
+
+### 4. 使用中页面
+
+```
+┌──────────────────────────┐
+│  🚛 京A·12345  使用中     │
+├──────────────────────────┤
+│                          │
+│      ⏱ 00:35:12          │ ← 大字计时
+│      已使用时长            │
+│                          │
+│      💰 ¥12.50            │ ← 实时费用
+│      预估费用              │
+│                          │
+├──────────────────────────┤
+│  ⚡ 电量 80%  [████░]     │
+│  📍 XX路XX号附近          │
+├──────────────────────────┤
+│  [ 🔄 归还车辆 ]          │ ← 醒目按钮
+│  📞 紧急联系 | 🔧 故障报修│
+└──────────────────────────┘
+```
+
+### 5. 归还中页面
+
+**功能：** 开盒 → 提示放回遥控器 → 轮询 RFID 识别状态 → 自动完成
+
+```
+┌──────────────────────────┐
+│  归还车辆                 │
+├──────────────────────────┤
+│                          │
+│  盒子已打开 ✅            │
+│                          │
+│  [ 动画：放入遥控器 ]     │
+│                          │
+│  请将遥控器放回盒子中     │
+│  等待 RFID 识别...       │
+│                          │
+│  ● ● ●（加载动画）       │
+├──────────────────────────┤
+│  ⚠️ 遇到问题？联系客服   │
+└──────────────────────────┘
+```
+
+### 6. 订单完成页
+
+```
+┌──────────────────────────┐
+│  ✅ 归还成功              │
+├──────────────────────────┤
+│  使用时长  00:35:12       │
+│  起步费用  ¥5.00          │
+│  超出费用  ¥10.00         │
+│  ─────────────────────   │
+│  合计      ¥15.00         │
+├──────────────────────────┤
+│  💰 余额支付（余额¥50）  │
+│  💳 微信支付              │
+├──────────────────────────┤
+│  [ 💳 立即支付 ¥15.00 ]  │
+│  信用 +1 ✨               │
+│  返回首页                 │
+└──────────────────────────┘
+```
+
+### 7. 订单列表页（TabBar）
+
+Tab 切换：全部 / 进行中 / 已完成 / 待支付 / 违规  
+订单卡片：车牌号、时间、费用、状态标签（含违规标红）  
+下拉刷新 + 上拉加载更多
+
+### 8. 订单详情页
+
+订单编号、状态、车辆信息、起止时间、时长、费用明细、支付状态  
+违规订单显示违规说明与处罚详情
+
+### 9. 个人中心（TabBar）
+
+```
+┌──────────────────────────┐
+│  头像   昵称              │
+│  信用分 85  [查看详情>]   │
+├──────────────────────────┤
+│  💰 余额 ¥50.00  [充值>] │
+│  🛡️ 押金 ¥200   [管理>] │
+├──────────────────────────┤
+│  📋 我的订单              │
+│  📞 联系客服              │
+│  📄 用户协议              │
+│  ℹ️ 关于我们              │
+│  ⚙️ 设置                 │
+└──────────────────────────┘
+```
+
+### 10. 钱包页
+
+余额展示 + 充值（¥50 / ¥100 / ¥200）+ 消费/充值流水列表
+
+### 11. 押金管理页
+
+```
+┌──────────────────────────┐
+│  押金管理                 │
+├──────────────────────────┤
+│  当前押金  ¥200           │
+│  状态：已缴纳 ✅          │
+├──────────────────────────┤
+│  [ 申请退还押金 ]         │
+├──────────────────────────┤
+│  押金记录                 │
+│  2026-03-15 缴纳 +¥200   │
+│  2026-03-10 违规扣除 -¥50 │
+└──────────────────────────┘
+```
+
+### 12. 信用分页
+
+```
+┌──────────────────────────┐
+│  我的信用                 │
+├──────────────────────────┤
+│         85               │ ← 圆形仪表盘
+│       良好               │
+├──────────────────────────┤
+│  信用规则说明             │
+│  ≥90 免押金 | ≥70 正常    │
+│  ≥50 需押金 | <50 禁用    │
+├──────────────────────────┤
+│  信用变动记录             │
+│  03-15 正常归还  +1       │
+│  03-10 超时归还  -20      │
+└──────────────────────────┘
+```
+
+---
+
+## 六、页面跳转逻辑
+
+```mermaid
+flowchart LR
+    subgraph TabBar
+        HOME[首页]
+        ORDERS[订单]
+        PROFILE[我的]
+    end
+
+    SCAN[微信扫码] -->|scene参数| VD[车辆详情]
+    HOME -->|扫码按钮| VD
+    VD -->|确认用车+开盒| USING[使用中]
+    USING -->|归还+开盒| RET[归还中]
+    RET -->|RFID确认| OC[订单完成]
+    OC -->|返回| HOME
+    ORDERS -->|点击| OD[订单详情]
+    PROFILE --> WALLET[钱包]
+    PROFILE --> DEP[押金管理]
+    PROFILE --> CREDIT[信用分]
+    HOME -->|悬浮卡片| USING
+```
+
+**关键跳转规则：**
+1. **外部扫码** → 微信自动打开小程序 `pages/vehicle-detail/vehicle-detail?vid=xxx`
+2. **App.onLaunch** → 解析启动参数 → 检查登录态 → 未登录跳 `login` 并保存目标页
+3. **确认用车** → API 创建订单 + 开盒 → `redirectTo('using?orderId=xxx')`
+4. **归还** → `redirectTo('returning?orderId=xxx')`
+5. **RFID 确认** → `redirectTo('order-complete?orderId=xxx')`
+
+---
+
+## 七、项目目录结构（UniApp + Vue3）
+
+```
+car/
+├── index.html
+├── package.json
+├── vite.config.js
+├── manifest.json               # UniApp 配置（appid、权限等）
+├── pages.json                  # 页面路由 + TabBar 配置
+├── uni.scss                    # 全局 SCSS 变量
+├── App.vue                     # 根组件（onLaunch 登录态检查）
+├── main.js                     # 入口文件
+│
+├── pages/
+│   ├── login/
+│   │   └── login.vue
+│   ├── home/
+│   │   └── home.vue
+│   ├── vehicle-detail/
+│   │   └── vehicle-detail.vue
+│   ├── using/
+│   │   └── using.vue
+│   ├── returning/
+│   │   └── returning.vue
+│   ├── order-complete/
+│   │   └── order-complete.vue
+│   ├── orders/
+│   │   └── orders.vue
+│   ├── order-detail/
+│   │   └── order-detail.vue
+│   ├── profile/
+│   │   └── profile.vue
+│   ├── wallet/
+│   │   └── wallet.vue
+│   ├── deposit/
+│   │   └── deposit.vue
+│   └── credit/
+│       └── credit.vue
+│
+├── components/                  # 自定义组件
+│   ├── VehicleCard.vue
+│   ├── OrderCard.vue
+│   ├── BatteryBar.vue
+│   ├── TimerDisplay.vue
+│   ├── CreditBadge.vue
+│   ├── LoadingModal.vue
+│   └── EmptyState.vue
+│
+├── utils/
+│   ├── request.js               # uni.request 封装（token、拦截器）
+│   ├── auth.js                  # 登录授权工具
+│   ├── util.js                  # 格式化工具
+│   └── constants.js             # 常量
+│
+├── services/                    # API 服务层
+│   ├── user.js
+│   ├── vehicle.js
+│   ├── order.js
+│   ├── payment.js
+│   └── credit.js                # 信用 + 押金 API
+│
+├── store/                       # Pinia 状态管理
+│   ├── index.js
+│   ├── user.js                  # 用户信息 + 信用分
+│   └── order.js                 # 当前进行中订单
+│
+└── static/                      # 静态资源
+    ├── logo.png
+    ├── tabbar/
+    │   ├── home.png
+    │   ├── home-active.png
+    │   ├── order.png
+    │   ├── order-active.png
+    │   ├── profile.png
+    │   └── profile-active.png
+    └── images/
+        ├── scan-icon.png
+        ├── empty-order.png
+        └── return-guide.png
+```
+
+---
+
+## 八、API 接口设计
+
+### 8.1 用户模块 `/api/user`
+
+| 方法 | 接口路径 | 说明 | 请求参数 | 返回 |
+|------|---------|------|---------|------|
+| POST | `/api/user/login` | 微信登录 | `{ code, userInfo }` | `{ token, userId, isNew }` |
+| GET | `/api/user/profile` | 用户信息 | — | `{ userId, nickName, avatar, phone, balance, creditScore, depositStatus }` |
+| POST | `/api/user/bind-phone` | 绑定手机号 | `{ encryptedData, iv }` | `{ phone }` |
+
+### 8.2 车辆模块 `/api/vehicle`
+
+| 方法 | 接口路径 | 说明 | 请求参数 | 返回 |
+|------|---------|------|---------|------|
+| GET | `/api/vehicle/:id` | 车辆信息 | 路径参数 `id` | `{ vehicleId, plateNo, model, battery, status, priceRule }` |
+| POST | `/api/vehicle/scan` | 扫码解析 | `{ qrCode }` | `{ vehicleId, status }` |
+
+### 8.3 订单模块 `/api/order`
+
+| 方法 | 接口路径 | 说明 | 请求参数 | 返回 |
+|------|---------|------|---------|------|
+| POST | `/api/order/create` | 创建订单 | `{ vehicleId }` | `{ orderId, startTime }` |
+| GET | `/api/order/:id` | 订单详情 | — | `{ orderId, status, vehicle, startTime, endTime, duration, fee, violation }` |
+| GET | `/api/order/current` | 进行中订单 | — | `{ orderId, vehicleInfo, startTime }` 或 `null` |
+| GET | `/api/order/list` | 订单列表 | `{ status, page, pageSize }` | `{ list, total }` |
+| POST | `/api/order/:id/return` | 归还（开盒） | — | `{ success, boxOpened }` |
+| GET | `/api/order/:id/return-status` | 归还状态 | — | `{ rfidConfirmed, endTime, totalFee }` |
+
+### 8.4 智能盒子 `/api/box`
+
+| 方法 | 接口路径 | 说明 | 请求参数 | 返回 |
+|------|---------|------|---------|------|
+| POST | `/api/box/open` | 打开盒子 | `{ vehicleId, orderId, action }` | `{ success }` |
+| GET | `/api/box/status` | 盒子状态 | `{ vehicleId }` | `{ boxOpen, rfidDetected, remoteKeyPresent }` |
+
+### 8.5 支付模块 `/api/payment`
+
+| 方法 | 接口路径 | 说明 | 请求参数 | 返回 |
+|------|---------|------|---------|------|
+| POST | `/api/payment/pay` | 支付订单 | `{ orderId, payMethod }` | `{ success }` 或 `{ wxPayParams }` |
+| POST | `/api/payment/recharge` | 充值 | `{ amount }` | `{ wxPayParams }` |
+| GET | `/api/payment/balance` | 余额 | — | `{ balance }` |
+| GET | `/api/payment/records` | 流水 | `{ page, pageSize }` | `{ list, total }` |
+
+### 8.6 信用与押金 `/api/credit`
+
+| 方法 | 接口路径 | 说明 | 请求参数 | 返回 |
+|------|---------|------|---------|------|
+| GET | `/api/credit/score` | 信用分 | — | `{ score, level, canRentWithoutDeposit }` |
+| GET | `/api/credit/records` | 信用变动记录 | `{ page, pageSize }` | `{ list, total }` |
+| GET | `/api/credit/deposit` | 押金状态 | — | `{ amount, status, paidAt }` |
+| POST | `/api/credit/deposit/pay` | 缴纳押金 | `{ amount }` | `{ wxPayParams }` |
+| POST | `/api/credit/deposit/refund` | 退还押金 | — | `{ success, refundAmount }` |
+| GET | `/api/credit/deposit/records` | 押金流水 | `{ page, pageSize }` | `{ list, total }` |
+| GET | `/api/credit/violations` | 违规记录 | `{ page, pageSize }` | `{ list, total }` |
+
+---
+
+## 九、核心业务流程时序
+
+```mermaid
+sequenceDiagram
+    participant U as 用户
+    participant WX as 微信
+    participant MP as 小程序
+    participant S as 后端服务
+    participant B as 智能盒子
+    participant R as RFID模块
+
+    Note over U,R: ===== 扫码直达 =====
+    U->>WX: 扫车上二维码
+    WX->>MP: 启动小程序 scene=vid:xxx
+    MP->>MP: 检查登录态 + 解析 vehicleId
+    MP->>S: GET /api/vehicle/:id
+    S-->>MP: 车辆信息 + 计费规则
+    MP->>U: 展示车辆详情页
+
+    Note over U,R: ===== 用车检查 =====
+    MP->>S: GET /api/credit/score
+    S-->>MP: 信用分 + 押金状态
+    alt 信用不足且无押金
+        MP->>U: 提示缴纳押金
+    end
+
+    Note over U,R: ===== 确认用车 =====
+    U->>MP: 点击「确认用车」
+    MP->>S: POST /api/order/create
+    S->>B: MQTT：打开盒子
+    B-->>S: 盒子已打开
+    S-->>MP: {orderId, startTime}
+    MP->>U: 跳转「使用中」页面
+
+    Note over U,R: ===== 归还流程 =====
+    U->>MP: 点击「归还车辆」
+    MP->>S: POST /api/order/:id/return
+    S->>B: MQTT：打开盒子
+    B-->>S: 盒子已打开
+    S-->>MP: {boxOpened: true}
+    MP->>U: 展示「归还中」页面
+    U->>U: 放回遥控器
+    R->>B: RFID 标签检测到遥控器
+    B->>S: 上报 RFID 确认
+    S->>S: 结束订单 + 计算费用 + 信用 +1
+    MP->>S: GET /api/order/:id/return-status（轮询）
+    S-->>MP: {rfidConfirmed: true, totalFee}
+    MP->>U: 跳转「订单完成」
+```
+
+---
+
+## 十、全局设计系统
+
+```scss
+// uni.scss
+$color-primary: #1A73E8;
+$color-primary-light: #E8F0FE;
+$color-success: #34A853;
+$color-warning: #FBBC04;
+$color-danger: #EA4335;
+$color-bg: #F5F7FA;
+$color-card: #FFFFFF;
+$color-text: #1A1A2E;
+$color-text-secondary: #6B7280;
+$radius-sm: 8rpx;
+$radius-md: 16rpx;
+$radius-lg: 24rpx;
+$shadow-card: 0 4rpx 16rpx rgba(0,0,0,0.06);
+```
+
+**风格：** 圆角卡片、渐变按钮、蓝白配色、微动效、信用分仪表盘可视化
+

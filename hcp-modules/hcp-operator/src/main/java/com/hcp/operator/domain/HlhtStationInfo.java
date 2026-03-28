@@ -60,8 +60,8 @@ public class HlhtStationInfo extends TenantEntity
     @Excel(name = "行政区划代码")
     private String areaCodeCountryside;
 
-    /** 充电站详细地址 */
-    @Excel(name = "充电站详细地址")
+    /** 站点详细地址 */
+    @Excel(name = "站点详细地址")
     private String address;
 
     /** 站点类型：
@@ -306,7 +306,7 @@ public class HlhtStationInfo extends TenantEntity
 
     /** 场所ID */
     @Excel(name = "场所ID")
-    private Long plotId;
+    private Long usingStationId;
 
 
 

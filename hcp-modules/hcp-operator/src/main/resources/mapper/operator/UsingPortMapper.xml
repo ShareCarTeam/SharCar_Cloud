@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hcp.operator.mapper.UsingPortMapper">
+
+    <resultMap type="com.hcp.system.api.domain.UsingPort" id="UsingPortResult">
+        <result property="portId"    column="port_id"    />
+        <result property="userId"    column="user_id"    />
+        <result property="state"    column="state"    />
+        <result property="name"    column="name"    />
+        <result property="carId"    column="car_id"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="gunInsert"    column="gun_insert"    />
+        <result property="gunStatus"    column="gun_status"    />
+        <result property="canUse"    column="can_use"    />
+        <result property="faultCode"    column="fault_code"    />
+        <result property="faultReason"    column="fault_reason"    />
+        <result property="faultTime"    column="fault_time"    />
+        <result property="qrCode"    column="qr_code"    />
+        <result property="isHlht"    column="is_hlht"    />
+        <result property="hlhtId"    column="hlht_id"    />
+        <result property="tenantId"    column="tenant_id"    />
+    </resultMap>
+
+    <sql id="selectUsingPortVo">
+        select port_id, user_id, state, name, car_id, create_time, gun_insert, gun_status, can_use, fault_code, fault_reason, fault_time, qr_code, is_hlht, hlht_id, tenant_id from c_using_port
+    </sql>
+
+    <select id="selectUsingPortList"   resultType="com.hcp.system.api.domain.UsingPort">
+        SELECT
+        t1.*,
+        t2.running_status,
+        o.using_distance,
+        o.use_fee,
+        o.real_hour,
+        ( SELECT COUNT(*) FROM c_using_order o2 WHERE t1.port_id = o2.port_id ) AS useCount
+        FROM
+        c_using_port t1
+        LEFT JOIN c_using_pile t2 ON t2.car_id = t1.car_id
+        LEFT JOIN (
+        SELECT
+        *
+        FROM
+        ( SELECT *, ROW_NUMBER() OVER ( PARTITION BY port_id ORDER BY create_time DESC ) AS rn FROM c_using_order WHERE use_status = 9002 ) AS filtered_orders
+        WHERE
+        rn = 1 ) o ON t1.port_id = o.port_id
+        <where>
+            <if test="query.state != null  and query.state != ''"> and t1.state = #{query.state}</if>
+            <if test="query.stationId != null"> and t2.station_id = #{query.stationId}</if>
+            <if test="query.carId != null  and query.carId != ''"> and t1.car_id = #{query.carId}</if>
+            <if test="query.gunInsert != null  and query.gunInsert != ''"> and t1.gun_insert = #{query.gunInsert}</if>
+            <if test="query.gunStatus != null "> and t1.gun_status = #{query.gunStatus}</if>
+        </where>
+        GROUP BY t1.port_id
+        ORDER BY t1.create_time DESC
+    </select>
+    <select id="selectPort" resultType="com.hcp.system.api.domain.UsingPort">
+        <include refid="selectUsingPortVo"/> where car_id = #{carId} and qr_code = #{box}
+    </select>
+    <select id="queryPortInfoVo" resultType="com.hcp.system.api.domain.vo.CarPortVO"
+            parameterType="com.hcp.system.api.domain.vo.BoxInfoReqVO">
+        select
+            ccp.port_id id,
+            ccp.STATE,
+            ccp.car_id carId,
+            ccp2.device_type deviceType,
+            (select min(price) from c_custom_price cp3 where cp3.rule_id = ccp2.wx_rule_id ) price,
+            (select min(service_price) from c_custom_price cp3 where cp3.rule_id = ccp2.wx_rule_id ) servicePrice,
+            (select min(hours) from c_custom_price cp3 where cp3.rule_id = ccp2.wx_rule_id ) hours
+        from
+            c_using_port ccp
+                left join c_using_pile ccp2 on ccp.car_id = ccp2.car_id
+                left join c_using_station cp on cp.station_id = ccp2.station_id
+        where
+            cp.station_id = #{boxInfoReqVO.stationId}
+          and ccp2.device_type = '4'
+          and ccp2.car_status = 1
+    </select>
+
+    <delete id="deleteUsingPortByPortIds" parameterType="String">
+        delete from c_using_port where port_id in
+        <foreach item="portId" collection="array" open="(" separator="," close=")">
+            #{portId}
+        </foreach>
+    </delete>
+    <select id="selectByPrimaryKey" parameterType="java.lang.Long" resultMap="UsingPortResult">
+        <include refid="selectUsingPortVo" />
+        where  port_id = #{portId,jdbcType=BIGINT}
+    </select>
+
+    <delete id="deleteByPrimaryKey" parameterType="java.lang.Long">
+        delete from c_using_port
+        where  port_id = #{portId,jdbcType=BIGINT}
+    </delete>
+    
+    <update id="updateByPrimaryKey" parameterType="com.hcp.system.api.domain.UsingPort">
+        update c_using_port
+        set
+            user_id =  #{userId,jdbcType=BIGINT},
+            state =  #{state,jdbcType=VARCHAR},
+            name =  #{name,jdbcType=VARCHAR},
+            car_id =  #{carId,jdbcType=VARCHAR},
+            create_time =  #{createTime,jdbcType=TIMESTAMP},
+            gun_insert =  #{gunInsert,jdbcType=VARCHAR},
+            gun_status =  #{gunStatus,jdbcType=INTEGER},
+            can_use =  #{canUse,jdbcType=INTEGER},
+            fault_code =  #{faultCode,jdbcType=INTEGER},
+            fault_reason =  #{faultReason,jdbcType=VARCHAR},
+            fault_time =  #{faultTime,jdbcType=TIMESTAMP},
+            qr_code =  #{qrCode,jdbcType=VARCHAR},
+            is_hlht =  #{isHlht,jdbcType=INTEGER},
+            hlht_id =  #{hlhtId,jdbcType=VARCHAR},
+            tenant_id =  #{tenantId,jdbcType=BIGINT},
+            create_by =  #{createBy,jdbcType=VARCHAR},
+            update_time =  #{updateTime,jdbcType=TIMESTAMP},
+            update_by =  #{updateBy,jdbcType=VARCHAR}
+        where   port_id = #{portId,jdbcType=BIGINT}
+    </update>
+</mapper>
